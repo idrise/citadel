@@ -143,26 +143,25 @@ it("keeps one clock-driven cue independent of active rewards and resets it with 
   bursts.dispose();
 });
 
-it("holds the win lettering as readable text before scattering and fading the embers", () => {
+it("scatters pixels from a held text anchor and clears the scatter when reused", () => {
   const scene = new Scene();
   const bursts = createTextPixelBursts(rendererFixture().renderer, scene, ["YOU WIN"]);
   const sprite = {
     text: "YOU WIN",
     position: new Vector3(),
     colour: 0xffcf79,
-    motion: "victory",
-    still: false,
+    opacity: 0.8,
+    pixelMix: 1,
+    brightnessGain: 1,
   } as const;
   const cue = scene.children.at(-1) as Mesh<InstancedBufferGeometry, ShaderMaterial>;
   const { firework, pixelMix, opacity } = cue.material.uniforms;
-  bursts.showTimed({ ...sprite, age: 0.5 });
-  expect([firework!.value, pixelMix!.value, opacity!.value]).toEqual([0, 0, 1]);
-  bursts.showTimed({ ...sprite, age: 0.9 });
-  expect(firework!.value).toBeGreaterThan(0);
-  expect(pixelMix!.value).toBe(1);
-  bursts.showTimed({ ...sprite, age: 1.6 });
-  expect(opacity!.value).toBeLessThan(1);
-  bursts.showTimed({ ...sprite, age: 1.85 });
+  bursts.showHeld({ ...sprite, scatterAge: 0.3 });
+  expect([firework!.value, pixelMix!.value, opacity!.value]).toEqual([0.3, 1, 0.8]);
+  expect(cue.visible).toBe(true);
+  bursts.showHeld({ ...sprite, pixelMix: 0 });
+  expect([firework!.value, pixelMix!.value, opacity!.value]).toEqual([0, 0, 0.8]);
+  bursts.showHeld(null);
   expect(cue.visible).toBe(false);
   bursts.dispose();
 });

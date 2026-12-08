@@ -10,7 +10,6 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 import { createResultText } from "./result-text";
 import type { SceneMenuState } from "./scene-menu";
-import { VICTORY_TEXT_DURATION } from "./text-pixel-bursts";
 import { TEXT_PIXEL_WORLD_SIZE } from "./text-pixel-shader";
 import { START_TRANSITION_SECONDS } from "./title-transition";
 
@@ -158,21 +157,83 @@ it.each([
   dispose();
 });
 
-it("lets the victory burst finish, and displays reduced-effects results immediately", () => {
-  const { mesh, heading, update, dispose } = fixture(390, 844);
+it.each([
+  [1280, 900],
+  [390, 844],
+])("pulses one victory heading, emits sparks, and holds the heading at %ix%i", (width, height) => {
+  const { mesh, uniforms, heading, displayWidth, update, dispose } = fixture(width, height);
   const won = { ...loss, mode: "victory" as const };
-  update(won, 1);
+  update({ ...won, elapsed: 0.3 }, 0.3);
+  const youWin = heading("YOU WIN");
+  const face = youWin.children[0] as Mesh;
+  const material = face.material as ShaderMaterial;
+  expect(youWin.visible).toBe(true);
   expect(mesh.visible).toBe(false);
-  update({ ...won, elapsed: VICTORY_TEXT_DURATION }, 0.2);
+  const normalWidth = displayWidth();
+  const normalGlow = material.uniforms.bloomGain!.value;
+  update({ ...won, elapsed: 0.78 }, 0.48);
+  expect(displayWidth()).toBeGreaterThan(normalWidth * 1.05);
+  expect(displayWidth()).toBeLessThanOrEqual(width - 40 + 1e-9);
+  expect(material.uniforms.bloomGain!.value).toBeGreaterThan(normalGlow);
+  expect(mesh.visible).toBe(false);
+
+  update({ ...won, elapsed: 1 }, 0.22);
+  expect(youWin.visible).toBe(true);
+  expect(material.uniforms.opacity!.value).toBe(1);
   expect(mesh.visible).toBe(true);
-  update({ ...won, reduced: true }, 0);
+  expect(mesh.position).toEqual(youWin.parent!.position);
+  expect(uniforms.firework!.value).toBeGreaterThan(0);
+  expect(uniforms.pixelMix!.value).toBe(1);
+
+  update({ ...won, elapsed: 3 }, 2);
+  expect(mesh.visible).toBe(false);
+  expect(youWin.visible).toBe(true);
+  const held = mesh.position.clone();
+  update({ ...won, elapsed: 30 }, 27);
+  expect(youWin.visible).toBe(true);
+  expect(mesh.position).toEqual(held);
+  update(
+    {
+      ...won,
+      elapsed: 30,
+      settings: {
+        open: true,
+        touch: false,
+        showPause: false,
+        needsSound: false,
+        effectsVolume: 0,
+        musicVolume: 0,
+        mouseSensitivity: 1,
+      },
+    },
+    0,
+  );
+  expect(youWin.visible).toBe(false);
+  update({ ...won, elapsed: 30 }, 0);
+  expect(youWin.visible).toBe(true);
+  expect(mesh.position).toEqual(held);
+  expect(mesh.visible).toBe(false);
+  update({ ...won, mode: "level" }, 0);
+  expect(mesh.position).toEqual(held);
+  update({ ...won, mode: "level" }, START_TRANSITION_SECONDS);
+  expect(youWin.visible).toBe(false);
+  expect(mesh.visible).toBe(false);
+  dispose();
+});
+
+it("holds a steady victory heading immediately with reduced effects", () => {
+  const { mesh, heading, update, dispose } = fixture(390, 844);
+  const won = { ...loss, mode: "victory" as const, reduced: true };
+  update(won, 0);
   const youWin = heading("YOU WIN");
   expect(mesh.visible).toBe(false);
   expect(youWin.visible).toBe(true);
   const held = mesh.position.clone();
-  update({ ...won, reduced: true, elapsed: 10 }, 10);
+  update({ ...won, elapsed: 1 }, 1);
   expect(mesh.position).toEqual(held);
-  update({ ...won, reduced: true, mode: "title" }, 0);
+  expect(mesh.visible).toBe(false);
+  expect(youWin.visible).toBe(true);
+  update({ ...won, mode: "title" }, 0);
   expect(mesh.visible).toBe(false);
   expect(youWin.visible).toBe(false);
   dispose();

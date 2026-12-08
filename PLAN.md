@@ -1867,9 +1867,10 @@ The final three seconds show a centred `3`, `2` and `1` with rising synthesized 
 the effects bus. The briefing remains readable above the countdown. `GO!`
 starts on the first playing tick with a brighter camera rush and an ascending
 chord. Reduced effects shows steady lettering at the same times.
-A human win briefly displays the preloaded `YOU WIN` sprite, whose lit cells
-scatter as gold embers over the existing victory star and fireworks. The
-stationary result heading follows the burst and is used directly in reduced effects.
+A human win displays a single `YOU WIN` result heading. Its lettering swells and
+brightens once, then sheds gold sparks over the victory star and fireworks. The
+heading stays readable until the player leaves the result. Reduced effects shows
+the steady heading immediately.
 December follow-up: the scene labels and level briefing use the neon alphabet
 captured into procedural textures with a dark outline. Countdown and result
 effects use particle captures of the same alphabet. CITADEL keeps its bevelled lettering.

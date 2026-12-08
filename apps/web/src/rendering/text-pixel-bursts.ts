@@ -31,15 +31,12 @@ interface BurstAppearance {
   /** A live world anchor with camera-facing radii in world units. */
   clearance?: { centre: Vector3; radii: Vector2 };
 }
-export const VICTORY_TEXT_DURATION = 1.85;
-const VICTORY_TEXT_BURST = 0.58;
 const MOTION = {
   rush: { duration: 1.8, fadeOut: 1.52, magnification: 49 },
   award: { duration: 1.12, fadeOut: 0.89, magnification: 14 },
   compact: { duration: 1.28, fadeOut: 0.9, magnification: 4.5 },
   countdown: { duration: 1, fadeOut: 0.65, magnification: 3.8 },
   go: { duration: GO_DURATION, fadeOut: 0.89, magnification: 34 },
-  victory: { duration: VICTORY_TEXT_DURATION, fadeOut: 1.29, magnification: 1.2 },
   stationary: { duration: 1.5, fadeOut: 1.5, magnification: 1 },
 } as const;
 type BurstMotion = keyof typeof MOTION;
@@ -108,8 +105,6 @@ function sampleBurst(mesh: BurstMesh, motion: BurstMotion, age: number, still = 
   const { duration, fadeOut, magnification } = MOTION[motion];
   const stationary = still || motion === "stationary";
   const attack = motion === "go" ? 1 : MathUtils.smoothstep(age, 0, FADE_IN_DURATION);
-  const fireworks = motion === "victory";
-  const scatter = fireworks && !stationary ? Math.max(0, age - VICTORY_TEXT_BURST) : 0;
   const uniforms = mesh.material.uniforms;
   mesh.visible = age < duration;
   uniforms.magnification!.value = stationary
@@ -117,10 +112,8 @@ function sampleBurst(mesh: BurstMesh, motion: BurstMotion, age: number, still = 
     : MathUtils.lerp(START_MAGNIFICATION, magnification, (age / duration) ** 3.5);
   uniforms.pixelMix!.value = stationary
     ? 0
-    : fireworks
-      ? MathUtils.smoothstep(scatter, 0, 0.16)
-      : MathUtils.smoothstep(age, PIXEL_TRANSITION_START, PIXEL_TRANSITION_END);
-  uniforms.firework!.value = scatter;
+    : MathUtils.smoothstep(age, PIXEL_TRANSITION_START, PIXEL_TRANSITION_END);
+  uniforms.firework!.value = 0;
   uniforms.brightnessGain!.value = 1;
   uniforms.opacity!.value =
     gain * (stationary ? 1 : attack * (1 - MathUtils.smoothstep(age, fadeOut, duration)));
@@ -143,6 +136,7 @@ type HeldText<Text> = {
   opacity: number;
   pixelMix: number;
   brightnessGain: number;
+  scatterAge?: number;
 };
 
 /** Draw before attaching the canvas to upload every sprite's geometry and link both shader variants. */
@@ -275,7 +269,7 @@ export function createTextPixelBursts<Text extends string>(
       uniforms.brightnessGain!.value = cue.brightnessGain;
       uniforms.sheen!.value = -0.22;
       uniforms.opacity!.value = cue.opacity;
-      uniforms.firework!.value = 0;
+      uniforms.firework!.value = cue.scatterAge ?? 0;
     },
     showTimed(cue: TimedBurst<Text> | null) {
       if (!cue) {

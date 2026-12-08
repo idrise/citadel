@@ -14,7 +14,6 @@ const bursts = vi.hoisted(() => ({
   update: vi.fn(),
   dispose: vi.fn(),
   emit: vi.fn(),
-  spriteWidth: vi.fn(() => 111),
 }));
 vi.mock("./text-pixel-bursts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./text-pixel-bursts")>()),
@@ -33,7 +32,6 @@ it("preloads all four opening sprites and centres the cue through a lens shift",
     "2",
     "1",
     "GO!",
-    "YOU WIN",
   ]);
   const menu = { mode: "level" as const, count: 4, elapsed: 0, reduced: false };
   for (const [width, height] of [
@@ -84,26 +82,20 @@ it("arms GO only for a live briefing, hides the cue behind pause and resets betw
   expect(bursts.showTimed).toHaveBeenLastCalledWith(null);
 });
 
-it("renders the victory sprite only on a win before the stationary result", () => {
+it("clears the timed gameplay cue when the round ends", () => {
   const camera = new PerspectiveCamera(44, 1280 / 900);
   const rewards = createRewardFeedback({} as WebGLRenderer, new Scene());
-  const state = { phase: "finished" as const, countdown: 0, elapsed: 40 };
-  const menu = { mode: "victory" as const, count: 4, elapsed: 0.8, reduced: false };
-  rewards.showRoundCue(state, menu, camera, 1280, 900);
-  expect(bursts.showTimed).toHaveBeenLastCalledWith(
-    expect.objectContaining({ text: "YOU WIN", age: 0.8, motion: "victory" }),
+  const menu = { mode: "level" as const, count: 4, elapsed: 0, reduced: false };
+  rewards.showRoundCue({ phase: "countdown", countdown: 0.6, elapsed: 0 }, menu, camera, 1280, 900);
+  expect(bursts.showTimed).toHaveBeenLastCalledWith(expect.objectContaining({ text: "1" }));
+  rewards.showRoundCue(
+    { phase: "finished", countdown: 0, elapsed: 40 },
+    { ...menu, mode: "victory", elapsed: 0.8 },
+    camera,
+    1280,
+    900,
   );
-  const anchor = (bursts.showTimed.mock.lastCall![0].position as Vector3).clone();
-  expect(-anchor.z).toBeLessThan(11);
-  camera.aspect = 390 / 844;
-  camera.updateProjectionMatrix();
-  rewards.showRoundCue(state, menu, camera, 390, 844);
-  const phoneAnchor = bursts.showTimed.mock.lastCall?.[0].position as Vector3;
-  expect(-phoneAnchor.z).toBeGreaterThan(-anchor.z);
-  for (const change of [{ reduced: true }, { elapsed: 2 }, { mode: "defeat" as const }]) {
-    rewards.showRoundCue(state, { ...menu, ...change }, camera, 1280, 900);
-    expect(bursts.showTimed).toHaveBeenLastCalledWith(null);
-  }
+  expect(bursts.showTimed).toHaveBeenLastCalledWith(null);
 });
 
 it("keeps the save's clearance with the live bat after the deflection", () => {
