@@ -61,7 +61,7 @@ export function createMusicDirector(humanSeat: number, seed: number) {
               0.6,
             ),
           );
-        if (event.type === "collection")
+        if (event.type === "collection" || event.type === "powerup")
           cues.push(
             cue(
               "success",

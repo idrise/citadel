@@ -55,7 +55,7 @@ it.each([1, 4, 5, 20, 35, 50, 65, 80, 95, 100])(
       state.elapsed = tick / 120;
       stepSupplies(state, 1 / 120);
       expect(state.nextSupplyId).toBeLessThanOrEqual(difficulty.pickupCount);
-      expect(state.supplies.length).toBeLessThanOrEqual(2);
+      expect(state.supplies.filter((drop) => !drop.kind).length).toBeLessThanOrEqual(2);
     }
     expect(state.nextSupplyId).toBe(difficulty.pickupCount);
     state.elapsed = SUPPLIES.cutoff;
@@ -84,7 +84,7 @@ it("the frozen attempt rules control serve speed and ball count despite contradi
   held.elapsed = 50;
   held = stepMatch(held, IDLE_INTENT, { ...DEFAULT_OPTIONS, maxBalls: 8, ballInterval: 1 }, 0);
   expect(held.balls).toHaveLength(1);
-  expect(held.supplies).toHaveLength(0);
+  expect(held.supplies.filter((drop) => !drop.kind)).toHaveLength(0);
 });
 it.each([1, 50, 100])(
   "level %i reaches its ball cap on its schedule and survives high-pressure flight without collision caps",

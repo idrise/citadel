@@ -2,6 +2,7 @@ import { ARENA, fortress, railPosition } from "./arena";
 import { aimServeAt, serveDirection } from "./aim";
 import { botTargets } from "./bot-shot";
 import { sweepPaddle, sweepWalls } from "./collision";
+import { pickupShieldActive, sweepPickupShield } from "./pickup-shield";
 import { SUPPLIES } from "./supplies";
 import { alive, type MatchState } from "./types";
 import { dot, length, scale, sub, type Vec2 } from "./vector";
@@ -23,7 +24,11 @@ export function servePlanTarget(state: MatchState, plan: ServePlan): Vec2 | null
       )?.position ?? null
     );
   const player = state.players[plan.targetSeat ?? -1];
-  return player && alive(player) && plan.piece !== null && player.health[plan.piece]
+  return player &&
+    alive(player) &&
+    !pickupShieldActive(player, state.elapsed + 0.5) &&
+    plan.piece !== null &&
+    player.health[plan.piece]
     ? player.pieces[plan.piece]!.position
     : null;
 }
@@ -45,6 +50,7 @@ export function planBotServe(state: MatchState, seat: number, precision = 1): Se
   ];
   let best: ServePlan | null = null,
     bestScore = -Infinity;
+  const speed = state.difficulty?.ballSpeed ?? 24;
   for (const target of candidates) {
     const angle = aimServeAt(seat, target.position, state.arena),
       origin = railPosition(seat, angle, ARENA.railRadius + 0.4, state.arena),
@@ -53,19 +59,22 @@ export function planBotServe(state: MatchState, seat: number, precision = 1): Se
       along = dot(travel, direction),
       miss = length(sub(travel, scale(direction, along))),
       radius = target.radius + ARENA.ballRadius;
-    if (
-      along <= 0 ||
-      miss > radius ||
-      along / (state.difficulty?.ballSpeed ?? 24) >= target.expires
-    )
-      continue;
+    if (along <= 0 || miss > radius || along / speed >= target.expires) continue;
     const distance = Math.max(0, along - Math.sqrt(Math.max(0, radius * radius - miss * miss)));
     if (sweepWalls(origin, direction, distance, state.arena).length) continue;
     const blocked = state.players.some(
       (other) =>
         other.id !== seat &&
         alive(other) &&
-        sweepPaddle(origin, direction, other.id, other.angle, 0, distance, state.arena) !== null,
+        (sweepPaddle(origin, direction, other.id, other.angle, 0, distance, state.arena) !== null ||
+          sweepPickupShield(
+            origin,
+            scale(direction, speed),
+            other,
+            distance / speed,
+            state.arena,
+            state.elapsed,
+          ) !== null),
     );
     const victim = state.players[target.targetSeat ?? -1];
     let pressure = 0;

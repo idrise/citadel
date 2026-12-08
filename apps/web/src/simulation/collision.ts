@@ -59,10 +59,11 @@ export function sweepWalls(
   velocity: Vec2,
   duration: number,
   arena: ArenaGeometry = SQUARE_ARENA,
+  radius: number = ARENA.ballRadius,
 ): Contact[] {
   const contacts: Contact[] = [];
   for (const { start, normal } of polygonEdges(arena.vertices)) {
-    const distance = dot(sub(position, start), normal) - ARENA.ballRadius;
+    const distance = dot(sub(position, start), normal) - radius;
     const speed = dot(velocity, normal);
     if (speed >= -EPS) continue;
     const time = distance <= 0 ? 0 : -distance / speed;

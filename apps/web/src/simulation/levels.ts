@@ -2,6 +2,7 @@ import type { ArenaShape } from "./arena-variant";
 import type { BatProfile } from "./bat-profile";
 import { ARENA } from "./arena-tuning";
 import { isPlayerCount, type PlayerCount } from "./player-count";
+import type { PowerPickup } from "./types";
 
 export interface LevelBots {
   readonly reaction: number;
@@ -20,6 +21,7 @@ export interface LevelFeatures {
   readonly ballInterval: number;
   readonly ballSpeed: number;
   readonly pickupCount: number;
+  readonly powerPickups: readonly PowerPickup[];
   readonly batScale: number;
   readonly bots: LevelBots;
 }
@@ -145,6 +147,7 @@ export const LEVEL_FORMULAS: LevelFormulas = {
   ballInterval: (_level, maxBalls) => Math.min(12, 30 / Math.max(1, maxBalls - 1)),
   ballSpeed: (level) => 14 + 20 * ((level - 1) / 99),
   pickupCount: (level) => (level < 5 ? 0 : 1 + Math.floor((level - 5) / 15)),
+  powerPickups: () => ["multiball", "shield", "gravity-warp"],
   batScale: (level) =>
     level <= 50 ? 1.35 - (0.35 * (level - 1)) / 49 : 1 - (0.3 * (level - 50)) / 50,
   bots: (level) => ({
@@ -183,6 +186,7 @@ export function resolveLevel(requested: number, override?: LevelOverride): Level
     ballInterval: patch?.ballInterval ?? LEVEL_FORMULAS.ballInterval(level, maxBalls),
     ballSpeed: patch?.ballSpeed ?? LEVEL_FORMULAS.ballSpeed(level),
     pickupCount: patch?.pickupCount ?? LEVEL_FORMULAS.pickupCount(level),
+    powerPickups: Object.freeze([...(patch?.powerPickups ?? LEVEL_FORMULAS.powerPickups(level))]),
     batScale: patch?.batScale ?? LEVEL_FORMULAS.batScale(level),
     bots: Object.freeze({ ...LEVEL_FORMULAS.bots(level), ...patch?.bots }),
   };

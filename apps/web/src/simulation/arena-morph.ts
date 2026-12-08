@@ -1,4 +1,5 @@
 import { carrySupplies } from "./supplies";
+import { carryGravityWell } from "./pickup-effects";
 import { arenaMorphDuration, arenaMorphPhase, morphPosts } from "./arena-transition";
 import {
   ARENA,
@@ -139,6 +140,7 @@ export function stepArenaMorph(state: MatchState, dt: number): void {
     ball.slowSeat = null;
   }
   carrySupplies(state, before, after);
+  carryGravityWell(state, before, after);
   state.arena = after;
   state.morph = elapsed >= morph.duration ? null : nextMorph;
 }

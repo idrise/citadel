@@ -1,5 +1,14 @@
 import { add, dot, length, normalise, scale, sub, type Vec2 } from "./vector";
 
+export function polygonArea(vertices: readonly Vec2[]): number {
+  let twiceArea = 0;
+  for (const [index, a] of vertices.entries()) {
+    const b = vertices[(index + 1) % vertices.length]!;
+    twiceArea += a.x * b.y - a.y * b.x;
+  }
+  return Math.abs(twiceArea) / 2;
+}
+
 /** Vertices are clockwise; each half-plane normal points into the playable floor. */
 export function polygonEdges(vertices: readonly Vec2[]) {
   return vertices.map((start, index) => {

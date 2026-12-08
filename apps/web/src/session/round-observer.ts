@@ -1,5 +1,5 @@
-import { MAX_BALLS } from "../simulation/arena";
-import type { GameEvent } from "../simulation/types";
+import { MAX_LIVE_BALLS } from "../simulation/arena-tuning";
+import type { BallState, GameEvent } from "../simulation/types";
 
 export interface PlayerTotals {
   returns: number;
@@ -24,8 +24,11 @@ export function createRoundObserver(count: number) {
   let lastEvent = -1,
     peakBalls = 1;
   return {
-    observe(events: readonly GameEvent[], balls = 1): GameEvent[] {
-      peakBalls = Math.max(peakBalls, Math.min(MAX_BALLS, balls));
+    observe(events: readonly GameEvent[], balls: number | readonly BallState[] = 1): GameEvent[] {
+      peakBalls = Math.max(
+        peakBalls,
+        Math.min(MAX_LIVE_BALLS, typeof balls === "number" ? balls : balls.length),
+      );
       const observed: GameEvent[] = [];
       for (const event of events) {
         if (event.id <= lastEvent) continue;
@@ -36,11 +39,12 @@ export function createRoundObserver(count: number) {
           (event.type === "launch" || event.type === "paddle") &&
           defender &&
           ball !== undefined &&
-          (strikers.has(ball) || strikers.size < MAX_BALLS)
+          (typeof balls !== "number" || strikers.has(ball) || strikers.size < MAX_LIVE_BALLS)
         )
           strikers.set(ball, event.seat);
         if (event.type === "paddle" && defender) defender.returns++;
-        const attacker = ball === undefined ? undefined : strikers.get(ball);
+        const attacker =
+          (ball === undefined ? undefined : strikers.get(ball)) ?? event.attackerSeat ?? undefined;
         const credited =
           event.type === "damage" || event.type === "elimination" ? (attacker ?? null) : undefined;
         if (event.type === "damage" && defender) {
@@ -50,6 +54,10 @@ export function createRoundObserver(count: number) {
         if (event.type === "elimination" && attacker !== undefined && attacker !== event.seat)
           players[attacker]!.eliminations++;
         observed.push(credited === undefined ? { ...event } : { ...event, attackerSeat: credited });
+      }
+      if (typeof balls !== "number") {
+        const live = new Set(balls.map((ball) => ball.id));
+        for (const id of strikers.keys()) if (!live.has(id)) strikers.delete(id);
       }
       return observed;
     },

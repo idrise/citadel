@@ -2,7 +2,9 @@ import { SUPPLIES } from "./supplies";
 import { advanceRally, rallyBaseSpeed } from "./rally";
 import { ARENA, fortress } from "./arena";
 import { sweepCircle, sweepPaddle, sweepWalls } from "./collision";
-import { curveFlight, spinBounce } from "./flight";
+import { spinBounce } from "./flight";
+import { curveWarpedFlight, gravityForecast } from "./gravity-warp";
+import { sweepPickupShield } from "./pickup-shield";
 import { bounceWall } from "./wall-escape";
 import { alive, type MatchState } from "./types";
 import { add, angleDifference, angleOf, length, scale, sub, type Vec2 } from "./vector";
@@ -17,6 +19,14 @@ export function planIntercept(
 ) {
   const home = fortress(seat, state.arena),
     player = state.players[seat]!;
+  const interval = 1 / 30;
+  const wells = gravityForecast(
+    state.pickups?.gravity,
+    state.arena,
+    state.elapsed,
+    interval,
+    Math.ceil(horizon / interval),
+  );
   let best: {
     point: Vec2;
     velocity: Vec2;
@@ -40,11 +50,18 @@ export function planIntercept(
       velocity = { ...source.velocity },
       spin = source.spin,
       wallBounces = source.wallBounces ?? 0;
-    for (let elapsed = 0; elapsed < horizon - 1e-8; elapsed += 1 / 30) {
-      const dt = Math.min(1 / 30, horizon - elapsed);
+    for (let elapsed = 0, step = 0; elapsed < horizon - 1e-8; elapsed += interval, step++) {
+      const dt = Math.min(interval, horizon - elapsed);
       forecast.velocity = velocity;
       advanceRally(forecast, baseSpeed, dt, source.rallyTime !== undefined);
-      const flight = curveFlight(forecast.velocity, spin, dt);
+      const flight = curveWarpedFlight(
+        forecast.velocity,
+        spin,
+        position,
+        wells[step],
+        state.elapsed + elapsed,
+        dt,
+      );
       velocity = flight.velocity;
       spin = flight.spin;
       const rail = sweepCircle(
@@ -76,7 +93,15 @@ export function planIntercept(
         if (!alive(other)) continue;
         if (
           other.id !== seat &&
-          sweepPaddle(position, velocity, other.id, other.angle, 0, travel, state.arena)
+          (sweepPaddle(position, velocity, other.id, other.angle, 0, travel, state.arena) ||
+            sweepPickupShield(
+              position,
+              velocity,
+              other,
+              travel,
+              state.arena,
+              state.elapsed + elapsed,
+            ))
         ) {
           blocked = true;
           break;

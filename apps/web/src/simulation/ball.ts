@@ -1,26 +1,16 @@
 import { containersProtected } from "./protection";
 import { advanceRally } from "./rally";
-import { collectSupply, SUPPLIES } from "./supplies";
-import { ARENA } from "./arena";
-import { paddleReturn, sweepCircle, sweepPaddle, sweepWalls, type Contact } from "./collision";
+import { collectSupply } from "./supplies";
+import { curveWarpedFlight, gravityCollectionReturn } from "./gravity-warp";
+import { paddleReturn } from "./collision";
+import { findBallImpact, type BallImpact, type Impact } from "./world-contact";
 import { damagePiece, emit } from "./serving";
-import { alive, type BallState, type MatchOptions, type MatchState } from "./types";
-import { add, length, scale, sub, type Vec2 } from "./vector";
+import { type BallState, type MatchOptions, type MatchState } from "./types";
+import { add, length, scale, type Vec2 } from "./vector";
 import { approachSlowdown } from "./slowdown";
-import { contactSwipe, curveFlight, spinBounce, spinReturn, swipeCurve } from "./flight";
+import { contactSwipe, spinBounce, spinReturn, swipeCurve } from "./flight";
 import { bounceWall } from "./wall-escape";
 
-export interface Impact extends Contact {
-  type: "paddle" | "piece" | "wall" | "pickup";
-  seat: number;
-  piece: number;
-  offset: number;
-}
-export interface BallImpact extends Impact {
-  position: Vec2;
-}
-
-const rank = { paddle: 0, piece: 1, wall: 2, pickup: 3 };
 export const MAX_BALL_IMPACTS = 8;
 export interface BallFlight {
   ball: BallState;
@@ -32,11 +22,24 @@ export interface BallFlight {
 }
 
 /** Apply each active ball's clock and curvature once per tick, including queries. */
-export function beginBallFlight(ball: BallState, dt: number, options: MatchOptions): BallFlight {
+export function beginBallFlight(
+  ball: BallState,
+  dt: number,
+  options: MatchOptions,
+  state?: MatchState,
+): BallFlight {
   advanceRally(ball, options.ballSpeed, dt, options.rallyAcceleration === true);
-  const flight = curveFlight(ball.velocity, ball.spin, dt);
-  ball.velocity = flight.velocity;
-  ball.spin = flight.spin;
+  Object.assign(
+    ball,
+    curveWarpedFlight(
+      ball.velocity,
+      ball.spin,
+      ball.position,
+      state?.pickups?.gravity,
+      (state?.elapsed ?? 0) - dt,
+      dt,
+    ),
+  );
   return {
     ball,
     struckPaddles: new Set(),
@@ -45,83 +48,6 @@ export function beginBallFlight(ball: BallState, dt: number, options: MatchOptio
     speed: length(ball.velocity),
     departure: ball.velocity,
   };
-}
-
-/** First world contact at the shared tick time; no mutation, RNG, damage or serves. */
-export function findBallImpact(
-  state: MatchState,
-  flight: BallFlight,
-  velocity: Vec2,
-  previousAngles: number[],
-  dt: number,
-  elapsed: number,
-  remaining: number,
-  previousPieces: Vec2[][],
-): Impact | undefined {
-  const { ball, struckPaddles, passedSupplies } = flight;
-  const contacts: Impact[] = sweepWalls(ball.position, velocity, remaining, state.arena).map(
-    (contact) => ({
-      ...contact,
-      type: "wall",
-      seat: -1,
-      piece: -1,
-      offset: 0,
-    }),
-  );
-  for (const player of state.players) {
-    if (!alive(player)) continue;
-    const before = previousAngles[player.id] ?? player.angle;
-    const angularVelocity = (player.angle - before) / dt;
-    const paddle = struckPaddles.has(player.id)
-      ? null
-      : sweepPaddle(
-          ball.position,
-          velocity,
-          player.id,
-          before + angularVelocity * elapsed,
-          angularVelocity,
-          remaining,
-          state.arena,
-        );
-    if (paddle) contacts.push({ ...paddle, type: "paddle", seat: player.id, piece: -1 });
-    player.pieces.forEach((body, piece) => {
-      if (!player.health[piece]) return;
-      const beforePiece = previousPieces[player.id]?.[piece] ?? body.position;
-      const pieceVelocity = scale(sub(body.position, beforePiece), 1 / dt);
-      const centre = add(beforePiece, scale(pieceVelocity, elapsed));
-      const contact = sweepCircle(
-        ball.position,
-        sub(velocity, pieceVelocity),
-        centre,
-        body.radius + ARENA.ballRadius,
-        remaining,
-      );
-      if (contact) contacts.push({ ...contact, type: "piece", seat: player.id, piece, offset: 0 });
-    });
-  }
-  for (const drop of state.supplies) {
-    if (drop.age < SUPPLIES.fall || passedSupplies.has(drop.id)) continue;
-    const contact = sweepCircle(
-      ball.position,
-      velocity,
-      drop.position,
-      SUPPLIES.radius + ARENA.ballRadius,
-      remaining,
-    );
-    if (contact)
-      contacts.push({
-        ...contact,
-        type: "pickup",
-        seat: ball.striker ?? ball.seat,
-        piece: drop.id,
-        offset: 0,
-      });
-  }
-  contacts.sort(
-    (a, b) =>
-      a.time - b.time || rank[a.type] - rank[b.type] || a.seat - b.seat || a.piece - b.piece,
-  );
-  return contacts[0];
 }
 
 /** Resolve a single world contact. Used by the match-wide solver and read-only forecasts. */
@@ -137,6 +63,7 @@ export function resolveBallImpact(
 ) {
   const { ball, struckPaddles, passedSupplies } = flight;
   const incoming = { ...ball.velocity };
+  const at = state.elapsed - dt + elapsed;
   if (hit.type === "pickup") {
     passedSupplies.add(hit.piece);
     const rebound = spinBounce(ball.velocity, hit.normal, ball.spin);
@@ -144,7 +71,9 @@ export function resolveBallImpact(
     ball.spin = rebound.spin;
     ball.position = add(ball.position, scale(hit.normal, (hit.separation ?? 0) + 0.0001));
     if (stopAtFirstImpact) return;
-    const collection = collectSupply(state, ball, hit.piece);
+    const collection = collectSupply(state, ball, hit.piece, at);
+    if (collection && collection.power === "gravity-warp")
+      Object.assign(ball, gravityCollectionReturn(ball.velocity, hit.normal));
     const impact = {
       time: elapsed,
       normal: { ...hit.normal },
@@ -158,16 +87,15 @@ export function resolveBallImpact(
       previousPieces[collection.seat]![collection.piece] = { ...collection.returnTo! };
     return;
   }
-  if (hit.type === "piece") {
+  if (hit.type === "piece" || hit.type === "shield") {
     if (stopAtFirstImpact) return;
-    const at = state.elapsed - dt + elapsed;
-    if (containersProtected(state.players[hit.seat]!, at)) {
+    if (hit.type === "shield" || containersProtected(state.players[hit.seat]!, at)) {
       const rebound = spinBounce(ball.velocity, hit.normal, ball.spin);
       ball.velocity = rebound.velocity;
       ball.spin = rebound.spin;
       struckPaddles.clear();
       ball.position = add(ball.position, scale(hit.normal, (hit.separation ?? 0) + 0.0001));
-      emit(state, "shield", ball.position, hit.seat, hit.piece, {
+      emit(state, "shield", ball.position, hit.seat, hit.type === "shield" ? null : hit.piece, {
         ballId: ball.id,
         impact: {
           time: elapsed,
@@ -253,7 +181,7 @@ export function advanceBall(
   stopAtFirstImpact = false,
 ): BallImpact | undefined {
   if (state.phase !== "playing" || ball.phase !== "active" || dt <= 0) return;
-  const flight = beginBallFlight(ball, dt, options);
+  const flight = beginBallFlight(ball, dt, options, state);
   let remaining = dt,
     elapsed = 0;
   while (

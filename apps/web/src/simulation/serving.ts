@@ -19,7 +19,10 @@ export function emit(
   position: Vec2,
   seat: number,
   piece: number | null = null,
-  details: Pick<GameEvent, "ballId" | "otherBallId" | "radius" | "returnTo" | "impact"> = {},
+  details: Pick<
+    GameEvent,
+    "ballId" | "otherBallId" | "radius" | "returnTo" | "impact" | "power" | "attackerSeat"
+  > = {},
 ): GameEvent {
   const event: GameEvent = {
     id: state.nextEventId++,
@@ -79,10 +82,14 @@ export function damagePiece(
     ballId: ball.id,
     radius: player.pieces[piece]!.radius,
     ...(impact ? { impact } : {}),
+    ...(ball.temporary ? { attackerSeat: ball.striker ?? ball.seat } : {}),
   });
   if (!alive(player)) {
     state.eliminations.push({ seat, elapsed: state.elapsed });
-    emit(state, "elimination", ball.position, seat, null, { ballId: ball.id });
+    emit(state, "elimination", ball.position, seat, null, {
+      ballId: ball.id,
+      ...(ball.temporary ? { attackerSeat: ball.striker ?? ball.seat } : {}),
+    });
   }
   const survivors = state.players.filter(alive);
   if (survivors.length <= 1) {
@@ -90,6 +97,8 @@ export function damagePiece(
     state.winner = survivors[0]?.id ?? null;
     state.balls = [];
     state.supplies = [];
+    delete state.pickups;
+    for (const survivor of state.players) delete survivor.pickupShieldUntil;
     emit(state, "victory", ball.position, state.winner ?? -1, null, { ballId: ball.id });
     return;
   }

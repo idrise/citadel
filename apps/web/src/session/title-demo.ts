@@ -15,6 +15,7 @@ export function createTitleDemo(opening: MatchState) {
     maxBalls: 3,
     ballInterval: 8,
     pickupCount: 0,
+    powerPickups: [],
   });
   for (const player of state.players) player.protectedUntil = Infinity;
   const observer = createRoundObserver(state.players.length);

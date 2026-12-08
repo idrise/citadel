@@ -1,7 +1,9 @@
 import { advanceRally, rallyBaseSpeed } from "./rally";
 import { ARENA, clampPaddleAngle } from "./arena";
 import { paddleReturn, sweepCircle, sweepPaddle, sweepWalls, type Contact } from "./collision";
-import { curveFlight, spinReturn, swipeCurve } from "./flight";
+import { spinReturn, swipeCurve } from "./flight";
+import { curveWarpedFlight, gravityForecast } from "./gravity-warp";
+import { pickupShieldActive, sweepPickupShield } from "./pickup-shield";
 import { bounceWall } from "./wall-escape";
 import { SUPPLIES } from "./supplies";
 import { alive, type MatchState } from "./types";
@@ -25,19 +27,21 @@ export interface BotShot {
 /** Public, currently available targets only. Supplies take priority over damage when reachable. */
 export function botTargets(state: MatchState, seat: number, origin: Vec2): BotTarget[] {
   const targets: BotTarget[] = [];
-  if (state.players[seat]!.health.filter(Boolean).length < SUPPLIES.maxPieces)
-    for (const drop of state.supplies) {
-      if (drop.age < SUPPLIES.fall || drop.age >= SUPPLIES.lifetime) continue;
-      targets.push({
-        position: drop.position,
-        radius: SUPPLIES.radius,
-        reward: 9,
-        expires: SUPPLIES.lifetime - drop.age,
-        supplyId: drop.id,
-      });
-    }
+  const roomForHealth = state.players[seat]!.health.filter(Boolean).length < SUPPLIES.maxPieces;
+  for (const drop of state.supplies) {
+    if ((!drop.kind && !roomForHealth) || drop.age < SUPPLIES.fall || drop.age >= SUPPLIES.lifetime)
+      continue;
+    targets.push({
+      position: drop.position,
+      radius: SUPPLIES.radius,
+      reward: drop.kind ? 8 : 9,
+      expires: SUPPLIES.lifetime - drop.age,
+      supplyId: drop.id,
+    });
+  }
   for (const player of state.players) {
-    if (player.id === seat || !alive(player)) continue;
+    if (player.id === seat || !alive(player) || pickupShieldActive(player, state.elapsed + 0.5))
+      continue;
     const nearest = player.pieces
       .filter((_, i) => player.health[i])
       .toSorted((a, b) => length(sub(a.position, origin)) - length(sub(b.position, origin)))[0];
@@ -73,6 +77,7 @@ export function planBotShot(
     spin?: number;
     rallyTime?: number;
     ballId?: number;
+    time?: number;
   },
   speed: number,
   precision = 1,
@@ -82,6 +87,9 @@ export function planBotShot(
   const approach = 0.035;
   const stride = precision < 0.3 ? 4 : precision < 0.7 ? 2 : 1;
   const steps = Math.round(8 + 16 * precision);
+  const dt = 1 / steps;
+  const shotAt = state.elapsed + (contact.time ?? 0);
+  const wells = gravityForecast(state.pickups?.gravity, state.arena, shotAt, dt, steps);
   for (let offset = -4; offset <= 4; offset += stride) {
     const angle = clampPaddleAngle(seat, contact.angle + offset * 0.055, state.arena);
     const start = sub(contact.point, scale(contact.velocity, approach));
@@ -105,10 +113,17 @@ export function planBotShot(
       let wallBounces = 0;
       let score = -0.005 * Math.abs(swipe) - 0.002 * Math.abs(offset);
       for (let step = 0; step < steps; step++) {
-        const dt = 1 / steps;
         forecast.velocity = velocity;
         advanceRally(forecast, baseSpeed, dt, contact.rallyTime !== undefined);
-        const flight = curveFlight(forecast.velocity, spin, dt);
+        const at = state.elapsed + step * dt;
+        const flight = curveWarpedFlight(
+          forecast.velocity,
+          spin,
+          position,
+          wells[step],
+          shotAt + step * dt,
+          dt,
+        );
         velocity = flight.velocity;
         spin = flight.spin;
         const wall = sweepWalls(position, velocity, dt, state.arena).sort(
@@ -131,8 +146,9 @@ export function planBotShot(
         for (const p of state.players) {
           if (p.id === seat || !alive(p)) continue;
           const bat = sweepPaddle(position, velocity, p.id, p.angle, 0, travel, state.arena);
-          if (bat) {
-            travel = bat.time;
+          const shield = sweepPickupShield(position, velocity, p, travel, state.arena, at);
+          if (bat || shield) {
+            travel = Math.min(bat?.time ?? travel, shield?.time ?? travel);
             blocked = true;
           }
         }

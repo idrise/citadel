@@ -1,11 +1,5 @@
-import {
-  beginBallFlight,
-  findBallImpact,
-  MAX_BALL_IMPACTS,
-  resolveBallImpact,
-  type BallFlight,
-  type Impact,
-} from "./ball";
+import { beginBallFlight, MAX_BALL_IMPACTS, resolveBallImpact, type BallFlight } from "./ball";
+import { findBallImpact, worldContactRank, type Impact } from "./world-contact";
 import { resolveBallContact, sweepBalls } from "./ball-contact";
 import type { Contact } from "./collision";
 import { emit } from "./serving";
@@ -16,8 +10,7 @@ import { add, dot, length, normalise, scale, sub, type Vec2 } from "./vector";
 type Collision =
   | { time: number; flight: BallFlight; hit: Impact; other?: undefined }
   | { time: number; flight: BallFlight; hit: Contact; other: BallFlight };
-const rank = { paddle: 0, piece: 1, wall: 2, pickup: 3 };
-const order = (hit: Collision) => (hit.other ? 4 : rank[hit.hit.type]);
+const order = (hit: Collision) => (hit.other ? 5 : worldContactRank[hit.hit.type]);
 
 /** All live flights share a clock. Re-query after every contact, so a wall, paddle,
  * score or another ball can invalidate a predicted pair hit before it occurs.
@@ -34,14 +27,22 @@ export function advanceBalls(
   const flights = balls
     .filter((b) => b.phase === "active")
     .sort((a, b) => a.id - b.id)
-    .map((b) => beginBallFlight(b, dt, options));
+    .map((b) => beginBallFlight(b, dt, options, state));
   const paired = new Set<BallFlight>();
   let elapsed = 0,
     overlapRepairs = 0;
+  const tickStart = state.elapsed - dt;
   while (elapsed < dt - 1e-7 && state.phase === "playing") {
-    const live = flights.filter((f) => f.ball.phase === "active" && f.impacts < MAX_BALL_IMPACTS);
+    const expiry = (state.pickups?.multiball?.until ?? Infinity) - tickStart;
+    const temporaryLive = expiry - elapsed > 1e-7;
+    const live = flights.filter(
+      (f) =>
+        f.ball.phase === "active" &&
+        f.impacts < MAX_BALL_IMPACTS &&
+        (!f.ball.temporary || temporaryLive),
+    );
     if (!live.length) break;
-    const remaining = dt - elapsed;
+    const remaining = (temporaryLive ? Math.min(dt, expiry) : dt) - elapsed;
     const velocities = new Map<BallFlight, { velocity: Vec2; factor: number }>();
     let next: Collision | undefined;
     const consider = (candidate: Collision) => {
@@ -89,14 +90,15 @@ export function advanceBalls(
       }
     }
     const travel = Math.min(remaining, next?.time ?? remaining);
+    const contact = next;
     for (const flight of live)
       flight.ball.position = add(
         flight.ball.position,
         scale(velocities.get(flight)!.velocity, travel),
       );
     elapsed += travel;
-    if (!next) break;
-    const { flight, hit, other } = next;
+    if (!contact) continue;
+    const { flight, hit, other } = contact;
     if (other) {
       const incoming = { ...flight.ball.velocity };
       const position = scale(add(flight.ball.position, other.ball.position), 0.5);

@@ -26,6 +26,7 @@ export interface PlayerState {
   collectedFormation?: boolean;
   /** Playing-time deadline after a loss; Infinity is reserved for the isolated title demo. */
   protectedUntil?: number;
+  pickupShieldUntil?: number;
 }
 export interface BotState {
   targetAngle: number;
@@ -44,12 +45,29 @@ export interface BotState {
     plannedAt: number;
   };
 }
+export type PowerPickup = "multiball" | "shield" | "gravity-warp";
 export interface SupplyDrop {
   id: number;
   position: Vec2;
   age: number;
+  kind?: PowerPickup;
+}
+export interface GravityWell {
+  position: Vec2;
+  velocity: Vec2;
+  radius: number;
+  updatedAt: number;
+  until: number;
+}
+export interface PickupState {
+  nextDrop?: number;
+  /** Playing-time deadline for the next power drop. */
+  nextDropAt?: number;
+  multiball?: { position: Vec2; seat: number; until: number };
+  gravity?: GravityWell;
 }
 export interface BallState {
+  temporary?: true;
   /** Wall contacts since the last bat return or serve; missing in older snapshots. */
   wallBounces?: number;
   /** Active-flight seconds since this ball last scored; absent in legacy fixed-speed replays. */
@@ -85,12 +103,14 @@ export interface GameEvent {
     | "elimination"
     | "victory"
     | "supply"
+    | "powerup"
     | "collection";
   position: Vec2;
   seat: number;
   piece: number | null;
   ballId?: number;
   otherBallId?: number;
+  power?: PowerPickup;
   /** Optional read-only observer credit; never determines damage or revenge serves. */
   attackerSeat?: number | null;
   radius?: number;
@@ -133,6 +153,7 @@ export interface MatchState {
   bots: BotState[];
   balls: BallState[];
   supplies: SupplyDrop[];
+  pickups?: PickupState;
   nextSupplyId: number;
   supplySeed: number;
   supplyRng: number;

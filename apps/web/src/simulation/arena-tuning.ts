@@ -17,3 +17,5 @@ export const ARENA = {
 export const FIXED_DT = 1 / 120;
 
 export const MAX_BALLS = 16;
+export const MULTIBALL_BONUS = 6;
+export const MAX_LIVE_BALLS = MAX_BALLS + MULTIBALL_BONUS;

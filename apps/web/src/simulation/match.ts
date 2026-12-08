@@ -2,6 +2,8 @@ import { queuedServePosition } from "./serve-queue";
 import type { Vec2 } from "./vector";
 import type { RoundDifficulty } from "./difficulty";
 import { stepSupplies } from "./supplies";
+import { expirePickups, spawnMultiball } from "./pickup-effects";
+import { moveGravityWell } from "./gravity-warp";
 import {
   ARENA,
   MAX_BALLS,
@@ -132,6 +134,8 @@ export function stepMatch(
     stats: { ...previous.stats },
     eliminations: [...previous.eliminations],
   };
+  if (previous.pickups) state.pickups = { ...previous.pickups };
+  if (state.phase === "playing") expirePickups(state, state.elapsed);
   beginArenaMorph(state);
   if (state.phase === "playing") stepArenaMorph(state, dt);
   const inputs = state.players.map((player) => {
@@ -185,6 +189,12 @@ export function stepMatch(
   const activeBalls = state.balls.filter((ball) => ball.phase === "active");
   const activeIds = new Set(activeBalls.map((ball) => ball.id));
   advanceBalls(state, activeBalls, previousAngles, dt, options, previousPieces);
+  if (state.phase === "playing") {
+    expirePickups(state, state.elapsed);
+    const pickups = state.pickups;
+    if (pickups?.gravity)
+      pickups.gravity = moveGravityWell(pickups.gravity, state.arena, state.elapsed);
+  }
   const waitingPositions: Vec2[] = [];
   for (const ball of state.balls) {
     if (state.phase === "finished") break;
@@ -218,7 +228,11 @@ export function stepMatch(
       clamp(Math.floor(options.maxBalls), 1, MAX_BALLS),
       1 + Math.floor(state.elapsed / Math.max(1, options.ballInterval)),
     );
-    while (state.balls.length < desired) {
+    for (
+      let count = state.balls.filter((ball) => !ball.temporary).length;
+      count < desired;
+      count++
+    ) {
       const candidates = state.players.filter(alive);
       const queued = (seat: number) =>
         state.balls.filter((ball) => ball.phase === "ready" && ball.seat === seat).length;
@@ -229,6 +243,7 @@ export function stepMatch(
       state.balls.push(incoming);
       emit(state, "arrival", incoming.position, seat);
     }
+    spawnMultiball(state, options);
   }
   return state;
 }

@@ -29,6 +29,7 @@ import type { ViewOptions } from "../rendering/arena-view";
 import { SEATS } from "../rendering/palette";
 import { ARENA, fortress, type PlayerCount } from "../simulation/arena";
 import { createMatch, stepMatch } from "../simulation/match";
+import { PICKUP_NAMES } from "../simulation/supplies";
 import { alive, type GameEvent, type MatchState } from "../simulation/types";
 import { createFixedClock } from "./fixed-clock";
 import { createTitleDemo } from "./title-demo";
@@ -371,13 +372,15 @@ export function createSession(
             notice = `Another ball joins the arena. ${state.balls.length} balls in play.`;
           if (event.type === "damage")
             notice = `${SEATS[event.seat]!.name} lost a piece. ${alive(state.players[event.seat]!) ? "Revenge serve." : "Fortress eliminated."}`;
+          if (event.type === "powerup" && event.power)
+            notice = `${SEATS[event.seat]!.name} activated ${PICKUP_NAMES[event.power]}`;
         }
       });
     const simulationMs = performance.now() - simulationBegin;
     const audioBegin = performance.now();
     const result = started ? resultFor(state) : null;
     if (result && !debug.active) onComplete(result);
-    const observed = observer.observe(events, state.balls.length);
+    const observed = observer.observe(events, state.balls);
     music.observe(
       { elapsed: state.elapsed, balls: state.balls.length, alive: state.players.map(alive) },
       observed,
@@ -412,9 +415,15 @@ export function createSession(
       if (previousFrame?.phase !== phase) mark("phase", phase);
       for (const event of events)
         if (
-          ["damage", "elimination", "victory", "arrival", "supply", "collection"].includes(
-            event.type,
-          )
+          [
+            "damage",
+            "elimination",
+            "victory",
+            "arrival",
+            "supply",
+            "collection",
+            "powerup",
+          ].includes(event.type)
         )
           diagnostics.mark({
             atMs: performance.now(),
