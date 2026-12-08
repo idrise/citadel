@@ -10,6 +10,7 @@ import {
   ACESFilmicToneMapping,
   Box3,
   Color,
+  MathUtils,
   PointLight,
   Scene,
   Vector2,
@@ -20,7 +21,14 @@ import { createArena, fortress, SQUARE_ARENA, type ArenaGeometry } from "../simu
 import type { MatchState } from "../simulation/types";
 import { disposeScene } from "./dispose-scene";
 import { createArenaView, type ViewOptions } from "./arena-view";
-import { createArenaCamera, fitArenaCamera, FOREGROUND_PADDING, screenToArena } from "./camera";
+import {
+  createArenaCamera,
+  fitArenaCamera,
+  FOREGROUND_PADDING,
+  screenToArena,
+  type HorizontalCameraFit,
+} from "./camera";
+import { updateGameplayFraming } from "./gameplay-framing";
 import { cameraDanger, createCameraMotion } from "./camera-motion";
 import { createBloom } from "./bloom";
 import { createNeonEnvironment } from "./neon-environment";
@@ -57,7 +65,8 @@ export function createViewport(
   },
   diagnostic?: DiagnosticRendering,
 ) {
-  const mobile = navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
+  const coarsePointer = matchMedia("(pointer: coarse)");
+  const mobile = navigator.maxTouchPoints > 0 || coarsePointer.matches;
   const renderer = new WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance" });
   renderer.localClippingEnabled = true;
   renderer.info.autoReset = false;
@@ -108,6 +117,10 @@ export function createViewport(
     new Vector3(p.x * 1.09, -2.73, p.y * 1.09),
     new Vector3(p.x * 1.09, 2.34, p.y * 1.09),
   ]);
+  const gameplayPoints: Vector3[] = [];
+  const gameplayFit: HorizontalCameraFit = { points: gameplayPoints, blend: 0, settle: 1 };
+  const fitCamera = () =>
+    fitArenaCamera(camera, bounds, aspect, framingPoints, FOREGROUND_PADDING, gameplayFit);
   const bloom = createBloom(renderer, scene, camera, menu, mobile);
   container.append(canvas);
   const resize = () => {
@@ -116,7 +129,8 @@ export function createViewport(
     resolution.reset();
     aspect = width / height;
     motion.layout(aspect);
-    fitArenaCamera(camera, bounds, aspect, framingPoints, FOREGROUND_PADDING);
+    gameplayFit.previous = undefined;
+    fitCamera();
     renderer.setSize(width, height);
     bloom.resize(width, height);
   };
@@ -314,7 +328,18 @@ export function createViewport(
         bounds.expandByPoint(new Vector3(p.x * 1.09, 0, p.y * 1.09));
         bounds.expandByPoint(new Vector3(p.x * 1.09, 2.34, p.y * 1.09));
       }
-      fitArenaCamera(camera, bounds, aspect, framingPoints, FOREGROUND_PADDING);
+      const closerView = coarsePointer.matches && !options.titleDemo && state.phase !== "finished";
+      const framingTarget = closerView ? 1 : 0;
+      gameplayFit.settle = 1 - Math.exp(-dt * (options.reducedEffects ? 32 : 12));
+      gameplayFit.blend = MathUtils.damp(
+        gameplayFit.blend,
+        framingTarget,
+        options.reducedEffects ? 32 : 10,
+        dt,
+      );
+      if (Math.abs(gameplayFit.blend - framingTarget) < 0.001) gameplayFit.blend = framingTarget;
+      if (gameplayFit.blend) updateGameplayFraming(gameplayPoints, displayArena, presentation);
+      fitCamera();
       arena.placeTitle(camera, container.clientWidth, container.clientHeight);
       rewards.showRoundCue(state, menuState, camera, container.clientWidth, container.clientHeight);
       for (const event of state.events) {

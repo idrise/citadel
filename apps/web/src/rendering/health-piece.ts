@@ -4,6 +4,8 @@ import { createFeatureEdgeFactory } from "./feature-edges";
 import { frostedMaterial } from "./frosted-material";
 import { ARENA } from "../simulation/arena";
 
+export const CAPSULE_HEIGHT = 1.17;
+
 /** The circular footprint matches simulation; height and cap are presentation only. */
 export function createHealthFactory(colour: number) {
   const bodyGeometry = new CylinderGeometry(ARENA.pieceRadius * 0.94, ARENA.pieceRadius, 0.98, 24);
@@ -16,7 +18,7 @@ export function createHealthFactory(colour: number) {
   const baseGeometry = new CylinderGeometry(ARENA.pieceRadius, ARENA.pieceRadius, 0.08, 24);
   // Cap and base use the same material and move together. Combining them also
   // combines their outlines, reducing draws in the main and reflection passes.
-  capGeometry.translate(0, 1.105, 0);
+  capGeometry.translate(0, CAPSULE_HEIGHT - 0.13 / 2, 0);
   baseGeometry.translate(0, 0.05, 0);
   const trimGeometry = mergeGeometries([capGeometry, baseGeometry])!;
   capGeometry.dispose();

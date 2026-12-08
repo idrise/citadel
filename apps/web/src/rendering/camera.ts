@@ -4,6 +4,14 @@ import { Box3, MathUtils, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 
 export const INPUT_PLANE_HEIGHT = 0.52;
 export const CAMERA_TARGET = { x: 0, y: -0.6, z: 0 } as const;
 export const FOREGROUND_PADDING = 0.06;
+
+export interface HorizontalCameraFit {
+  points: readonly Vector3[];
+  blend: number;
+  settle: number;
+  previous?: { min: number; max: number } | undefined;
+}
+
 export function createArenaCamera(
   humanSeat = 0,
   arena: ArenaGeometry = SQUARE_ARENA,
@@ -23,13 +31,14 @@ export function createArenaCamera(
   return camera;
 }
 
-/** Fit perspective slopes, not parallel rays. Lens shift centres the complete solid arena. */
+/** Fit perspective slopes. Mobile gameplay can use tighter horizontal bounds than the plinth. */
 export function fitArenaCamera(
   camera: PerspectiveCamera,
   bounds: Box3,
   aspect: number,
   corners?: readonly Vector3[],
   bottomPadding = 0,
+  horizontalFit?: HorizontalCameraFit,
 ): void {
   camera.updateMatrixWorld();
   let minX = Infinity,
@@ -43,26 +52,50 @@ export function fitArenaCamera(
         [bounds.min.z, bounds.max.z].map((z) => new Vector3(x, y, z)),
       ),
     );
+  const point = new Vector3();
   for (const corner of points) {
-    const point = corner.clone().applyMatrix4(camera.matrixWorldInverse);
+    point.copy(corner).applyMatrix4(camera.matrixWorldInverse);
     const depth = Math.max(camera.near, -point.z);
     minX = Math.min(minX, point.x / depth);
     maxX = Math.max(maxX, point.x / depth);
     minY = Math.min(minY, point.y / depth);
     maxY = Math.max(maxY, point.y / depth);
   }
+  const fullCentreX = (minX + maxX) / 2;
+  if (horizontalFit?.points.length && horizontalFit.blend > 0) {
+    let playMinX = Infinity;
+    let playMaxX = -Infinity;
+    for (const corner of horizontalFit.points) {
+      point.copy(corner).applyMatrix4(camera.matrixWorldInverse);
+      const x = point.x / Math.max(camera.near, -point.z);
+      playMinX = Math.min(playMinX, x);
+      playMaxX = Math.max(playMaxX, x);
+    }
+    minX = MathUtils.lerp(minX, playMinX, horizontalFit.blend);
+    maxX = MathUtils.lerp(maxX, playMaxX, horizontalFit.blend);
+    // A disappearing capsule can free up space. Close in gently and always fit newly exposed pieces.
+    const previous = (horizontalFit.previous ??= { min: minX, max: maxX });
+    minX = Math.min(minX, MathUtils.lerp(previous.min, minX, horizontalFit.settle));
+    maxX = Math.max(maxX, MathUtils.lerp(previous.max, maxX, horizontalFit.settle));
+    previous.min = minX;
+    previous.max = maxX;
+  } else if (horizontalFit) {
+    horizontalFit.previous = undefined;
+  }
   const padding = Math.max(0, Math.min(0.25, bottomPadding));
+  const fittedHalfTan = Math.max((maxY - minY) / (2 * (1 - padding)), (maxX - minX) / (2 * aspect));
+  const halfWidth = fittedHalfTan * aspect;
+  const centreX = horizontalFit?.blend
+    ? MathUtils.clamp(fullCentreX, maxX - halfWidth, minX + halfWidth)
+    : fullCentreX;
   // Reserve the full danger-zoom envelope without cancelling its live 2% visual cue.
-  const halfTan =
-    Math.max((maxY - minY) / (2 * (1 - padding)), (maxX - minX) / (2 * aspect)) *
-    1.04 *
-    (padding ? 1.02 : 1);
+  const halfTan = fittedHalfTan * 1.04 * (padding ? 1.02 : 1);
   camera.fov = MathUtils.radToDeg(2 * Math.atan(halfTan));
   // Normalised viewport units preserve aspect and an exact inverse pointer projection.
   camera.setViewOffset(
     2 * aspect,
     2,
-    (((minX + maxX) / 2) * camera.zoom) / halfTan,
+    (centreX * camera.zoom) / halfTan,
     ((-(minY + maxY) / 2) * camera.zoom) / halfTan +
       (padding
         ? Math.max(0, ((maxY - minY) * camera.zoom) / (2 * halfTan) - (1 - 2 * padding))
