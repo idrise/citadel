@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
+import packageInfo from "../package.json";
 
 const script = fileURLToPath(new URL("./publish-itch.sh", import.meta.url));
 let directory: string;
@@ -32,14 +33,14 @@ function publish(overrides: Record<string, string> = {}) {
       PATH: `${directory}:${process.env.PATH}`,
       BUTLER_API_KEY: "test-secret",
       ITCH_IO_TARGET: "test-user/citadel",
-      ITCH_IO_VERSION: "abc123",
+      ITCH_IO_VERSION: packageInfo.version,
       ITCH_TEST_ARGUMENTS: join(directory, "arguments"),
       ...overrides,
     },
   });
 }
 
-it("uploads only the portable build with the default channel and commit version", () => {
+it("uploads only the portable build with the default channel and game release version", () => {
   const result = publish();
   expect(result.status).toBe(0);
   expect(readFileSync(join(directory, "arguments"), "utf8").trim().split("\n")).toEqual([
@@ -47,7 +48,7 @@ it("uploads only the portable build with the default channel and commit version"
     "dist-itch",
     "test-user/citadel:html5",
     "--userversion",
-    "abc123",
+    packageInfo.version,
   ]);
   expect(result.stdout + result.stderr).not.toContain("test-secret");
 });

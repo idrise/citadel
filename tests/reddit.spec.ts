@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import packageInfo from "../package.json" with { type: "json" };
 
 test("Reddit journeys observe real starts, abandonment and retries without tracking title views", async ({
   page,
@@ -34,6 +35,9 @@ test("Reddit journeys observe real starts, abandonment and retries without track
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("./reddit-game.html");
+  await expect(page.getByLabel("Release version", { exact: true })).toHaveText(
+    `V${packageInfo.version}`,
+  );
   await page.getByRole("button", { name: "Start", exact: true }).waitFor();
   await expect.poll(() => events.filter((e) => e.endpoint === "app-ready").length).toBe(1);
   expect(events.map((e) => e.endpoint)).toEqual(["app-ready"]);

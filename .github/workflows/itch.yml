@@ -19,6 +19,8 @@ jobs:
       vars.ITCH_IO_TARGET != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     env:
       PAGES_BASE_PATH: /uploads/citadel/
       CITADEL_BUILD_MODE: itch
@@ -33,6 +35,9 @@ jobs:
           cache: true
           run-install: false
       - run: vp install --frozen-lockfile
+      - name: Read game release version
+        id: release
+        run: node -p '"version=" + require("./package.json").version' >> "$GITHUB_OUTPUT"
       - run: vp check
       - name: Fast game and build regression tests
         run: vp test run
@@ -80,5 +85,5 @@ jobs:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_IO_TARGET: ${{ vars.ITCH_IO_TARGET }}
           ITCH_IO_CHANNEL: ${{ vars.ITCH_IO_CHANNEL || 'html5' }}
-          ITCH_IO_VERSION: ${{ github.sha }}
+          ITCH_IO_VERSION: ${{ needs.build.outputs.version }}
         run: bash tooling/publish-itch.sh

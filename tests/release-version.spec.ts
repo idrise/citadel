@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 import { configureGame, finishIntroduction, openGame, pause, play } from "./helpers";
+import packageInfo from "../package.json" with { type: "json" };
 
 for (const viewport of [
   { width: 1280, height: 900 },
@@ -14,15 +15,15 @@ for (const viewport of [
     page.on("pageerror", (error) => errors.push(error.message));
     await openGame(page, false);
     const version = page.getByLabel("Release version", { exact: true });
-    await expect(version).toHaveText("V1.0.1");
+    await expect(version).toHaveText(`V${packageInfo.version}`);
     await page.screenshot({ path: testInfo.outputPath("title.png") });
     await configureGame(page, { effectsQuality: "low" });
     await play(page);
     await finishIntroduction(page);
-    await expect(version).toHaveText("V1.0.1");
+    await expect(version).toHaveText(`V${packageInfo.version}`);
     await page.screenshot({ path: testInfo.outputPath("playing-low.png") });
     await pause(page);
-    await expect(version).toHaveText("V1.0.1");
+    await expect(version).toHaveText(`V${packageInfo.version}`);
     await page.screenshot({ path: testInfo.outputPath("paused.png") });
     expect(errors).toEqual([]);
   });

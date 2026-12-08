@@ -167,10 +167,10 @@ default-branch manual run. No `ITCH_IO_TARGET` means publishing is skipped.
    Play, a resizable/fullscreen embed and mobile support. Visibility and artwork
    are configured separately; an upload does not make the page public.
 
-Only `dist-itch/` is uploaded, with the commit SHA as Butler's user version. The
-key is supplied only to the upload step; no interactive login runs in CI. Match
-an existing HTML5 channel when updating a project. Missing keys, failed checks
-or authentication errors stop publication; removing the target disables uploads.
+Butler uploads `dist-itch/` using the game version from `package.json`. CI supplies
+the key only to the upload step. Match an existing HTML5 channel when updating a
+project. Missing keys, failed checks or authentication errors stop publication.
+Removing the target disables uploads.
 See [Butler CI authentication](https://itch.io/docs/butler/login.html) and
 [HTML5 uploads](https://itch.io/docs/creators/html5).
 

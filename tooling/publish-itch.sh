@@ -18,7 +18,7 @@ if [[ ! "$channel" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
 fi
 
 if [[ -z "${ITCH_IO_VERSION:-}" ]]; then
-  echo 'Missing ITCH_IO_VERSION; use the build commit SHA.' >&2
+  echo 'Missing ITCH_IO_VERSION; use the release version from package.json.' >&2
   exit 1
 fi
 
