@@ -16,7 +16,12 @@ function request(
   body?: unknown,
   method = "POST",
 ) {
-  return new Promise<{ status: number; body: unknown }>((resolve) => {
+  return new Promise<{
+    status: number;
+    body: unknown;
+    contentLength: number;
+    responseBytes: number;
+  }>((resolve) => {
     const input = new IncomingMessage(new Socket());
     input.method = method;
     input.url = path;
@@ -27,7 +32,12 @@ function request(
     };
     const output = new ServerResponse(input);
     vi.spyOn(output, "end").mockImplementation((data?: unknown) => {
-      resolve({ status: output.statusCode, body: JSON.parse(String(data)) });
+      resolve({
+        status: output.statusCode,
+        body: JSON.parse(String(data)),
+        contentLength: Number(output.getHeader("content-length")),
+        responseBytes: Buffer.byteLength(String(data)),
+      });
       return output;
     });
     app(input, output);
@@ -39,12 +49,12 @@ it("mounts the real SDK telemetry router alongside the existing moderator menu",
   const f = fixture();
   const receipt = { status: "JOURNEY_RECEIPT_VALID" as const, message: "Recorded" };
   vi.spyOn(telemetry, "appReady").mockResolvedValue({ receipt });
-  expect(await request(f.app, "/api/telemetry/journey/app-ready")).toEqual({
+  expect(await request(f.app, "/api/telemetry/journey/app-ready")).toMatchObject({
     status: 200,
     body: { receipt },
   });
   expect(f.createPost).not.toHaveBeenCalled();
-  expect(await request(f.app, "/internal/menu/create-post")).toEqual({
+  expect(await request(f.app, "/internal/menu/create-post")).toMatchObject({
     status: 200,
     body: { navigateTo: "https://www.reddit.com/comments/t3_test" },
   });
@@ -52,6 +62,25 @@ it("mounts the real SDK telemetry router alongside the existing moderator menu",
     status: 405,
   });
   expect(await request(f.app, "/api/unknown")).toMatchObject({ status: 404 });
+});
+
+it("sets explicit UTF-8 response lengths required by Reddit's menu bridge", async () => {
+  const f = fixture();
+  vi.spyOn(telemetry, "appReady").mockResolvedValue({
+    receipt: { status: "JOURNEY_RECEIPT_VALID", message: "Prêt ✓" },
+  });
+  const responses = [
+    await request(f.app, "/internal/menu/create-post"),
+    await request(f.app, "/api/telemetry/journey/app-ready"),
+    await request(f.app, "/internal/menu/create-post", undefined, "GET"),
+    await request(f.app, "/unknown"),
+  ];
+  f.createPost.mockRejectedValueOnce(new Error("creation failed"));
+  responses.push(await request(f.app, "/internal/menu/create-post"));
+  for (const response of responses) {
+    expect(response.contentLength).toBeGreaterThan(0);
+    expect(response.contentLength).toBe(response.responseBytes);
+  }
 });
 it("uses SDK validation to reject malformed progress without submitting metrics", async () => {
   const f = fixture();
