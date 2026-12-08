@@ -36,11 +36,11 @@ for (const [level, balls, pickups, speed, bat] of [
       level === 1
         ? "ONE BALL - WIDE BAT"
         : level === 5
-          ? "PICKUPS INTRODUCED. WIDE ARENA"
+          ? "HEALTH DROPS. WIDE ARENA"
           : level === 100
             ? "EXTRA BALL. ELITE BOTS"
             : level === 50
-              ? "MORE PICKUPS. CLASSIC ARENA"
+              ? "MORE HEALTH DROPS. ROUNDED ARENA"
               : level === 10
                 ? "WIDE ARENA"
                 : "COMPACT ARENA",

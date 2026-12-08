@@ -2,6 +2,7 @@ import { createBallTrail } from "./ball-trail";
 import { createReadyCharge } from "./ready-charge";
 import type { EffectsQuality } from "./quality";
 import {
+  Color,
   GreaterDepth,
   Group,
   Mesh,
@@ -11,38 +12,34 @@ import {
   InstancedMesh,
   Matrix4,
 } from "three";
-import { ARENA, FIXED_DT, MAX_BALLS } from "../simulation/arena";
-import type { MatchState } from "../simulation/types";
+import { ARENA, FIXED_DT } from "../simulation/arena";
+import { MAX_LIVE_BALLS, MULTIBALL_BONUS } from "../simulation/arena-tuning";
+import type { BallState, MatchState } from "../simulation/types";
 import { createSpinView } from "./spin-view";
 import { SEATS } from "./palette";
 import { createBallAura, createBallMaterial } from "./ball-surface";
+import { DEPARTURE_SECONDS, REDUCED_DEPARTURE_SECONDS, departureLift } from "./vertical-departure";
 
 // A larger luminous presentation shell; authoritative collision radius stays in simulation.
 export const BALL_VISUAL_RADIUS = ARENA.ballRadius * 1.35;
-export const BALL_DEPARTURE_SECONDS = 0.8;
+export { DEPARTURE_SECONDS as BALL_DEPARTURE_SECONDS } from "./vertical-departure";
 export const BALL_APPEAR_SECONDS = 0.16;
-type Departure = { age: number; start: Vector3; scale: number; tail: Float32Array; count: number };
-const lift = (age: number) => 10 * age + 130 * age * age;
+const WAVE_DEPARTURE_SPACING = 0.045;
+const REDUCED_WAVE_DEPARTURE_SPACING = 0.02;
+type Departure = {
+  age: number;
+  start: Vector3;
+  scale: number;
+  tail: Float32Array;
+  count: number;
+  expiredWave: boolean;
+};
+const WARP_TRAIL_COLOUR = new Color(0xe1bfff);
 
 export function createBallView(root: Group) {
-  // Solid wall caps can occlude a low ball. Show a faint ghost only at pixels behind opaque geometry.
-  const occludedMaterial = new MeshBasicMaterial({
-    color: 0xb4efff,
-    transparent: true,
-    opacity: 0.45,
-    depthFunc: GreaterDepth,
-    depthWrite: false,
-    toneMapped: false,
-  });
   const sphere = new SphereGeometry(BALL_VISUAL_RADIUS, 24, 16);
-  const trailMaterial = new MeshBasicMaterial({
-    color: 0x68cde5,
-    transparent: true,
-    opacity: 0.45,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const balls = Array.from({ length: MAX_BALLS }, () => {
+  const trailSphere = new SphereGeometry(BALL_VISUAL_RADIUS, 8, 6);
+  const makeBall = () => {
     const material = createBallMaterial();
     const mesh = new Mesh(sphere, material);
     mesh.name = "game-ball";
@@ -50,13 +47,30 @@ export function createBallView(root: Group) {
     root.add(mesh);
     const aura = createBallAura(sphere);
     mesh.add(aura);
-    const occluded = new Mesh(sphere, occludedMaterial.clone());
+    // Solid wall caps can occlude a low ball. Show a faint ghost behind opaque geometry.
+    const occluded = new Mesh(
+      sphere,
+      new MeshBasicMaterial({
+        color: 0xb4efff,
+        transparent: true,
+        opacity: 0.45,
+        depthFunc: GreaterDepth,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
     occluded.name = "occluded-ball";
     occluded.visible = false;
     occluded.renderOrder = 10;
     root.add(occluded);
-    const tailMaterial = trailMaterial.clone();
-    const trail = new InstancedMesh(new SphereGeometry(BALL_VISUAL_RADIUS, 8, 6), tailMaterial, 20);
+    const tailMaterial = new MeshBasicMaterial({
+      color: 0x68cde5,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const trail = new InstancedMesh(trailSphere, tailMaterial, 20);
     trail.name = "ball-trail";
     trail.count = 0;
     trail.frustumCulled = false;
@@ -73,29 +87,35 @@ export function createBallView(root: Group) {
       history: createBallTrail(),
       samples: new Float32Array(40),
       id: -1,
+      temporary: false,
       appearance: 1,
       appearing: false,
       departure: null as Departure | null,
     };
-  });
-  occludedMaterial.dispose();
-  trailMaterial.dispose();
+  };
+  type BallView = ReturnType<typeof makeBall>;
+  const balls = Array.from({ length: MAX_LIVE_BALLS }, makeBall);
   const charge = createReadyCharge(root);
   const matrix = new Matrix4(),
     scale = new Vector3();
+  const incoming = new Map<number, BallState>();
+  const slots = new Map<BallView, BallState>();
+  const free: BallView[] = [];
   let lastTick = -1;
   let lastPhase: MatchState["phase"] | undefined;
+  const startDeparture = (view: BallView, waveDelay?: number) => {
+    if (!view.mesh.visible || view.departure) return;
+    view.departure = {
+      age: -(waveDelay ?? 0),
+      start: view.mesh.position.clone(),
+      scale: view.mesh.scale.x,
+      tail: new Float32Array(view.trail.instanceMatrix.array),
+      count: view.trail.count,
+      expiredWave: waveDelay !== undefined,
+    };
+  };
   const depart = () => {
-    for (const view of balls) {
-      if (!view.mesh.visible || view.departure) continue;
-      view.departure = {
-        age: 0,
-        start: view.mesh.position.clone(),
-        scale: view.mesh.scale.x,
-        tail: new Float32Array(view.trail.instanceMatrix.array),
-        count: view.trail.count,
-      };
-    }
+    for (const view of balls) startDeparture(view);
   };
   return {
     depart,
@@ -109,36 +129,66 @@ export function createBallView(root: Group) {
       dt = FIXED_DT,
     ) {
       if (state.phase === "finished" && lastPhase !== "finished") depart();
-      lastPhase = state.phase;
-      balls.forEach((view, index) => {
-        const departing = view.departure;
-        if (departing) {
-          departing.age += Math.max(0, Math.min(0.1, dt));
-          const duration = reduced ? 0.12 : BALL_DEPARTURE_SECONDS;
-          if (departing.age < duration) {
-            view.mesh.position.copy(departing.start);
-            if (!reduced) view.mesh.position.y += lift(departing.age);
-            view.mesh.scale.setScalar(
-              departing.scale * (reduced ? 1 - departing.age / duration : 1),
-            );
-            view.occluded.position.copy(view.mesh.position);
-            view.occluded.scale.copy(view.mesh.scale);
-            view.spin.place(view.mesh.position.y);
-            view.trail.count = reduced ? 0 : departing.count;
-            for (let part = 0; part < view.trail.count; part++) {
-              matrix.fromArray(departing.tail, part * 16);
-              matrix.elements[13]! += lift(Math.max(0, departing.age - part * 0.008));
-              view.trail.setMatrixAt(part, matrix);
-            }
-            view.trail.visible = view.trail.count > 0;
-            view.trail.instanceMatrix.needsUpdate = view.trail.count > 0;
-            return;
-          }
+      const drawing = !hide && state.phase !== "finished";
+      incoming.clear();
+      slots.clear();
+      free.length = 0;
+      if (drawing) for (const ball of state.balls) incoming.set(ball.id, ball);
+      const duration = reduced ? REDUCED_DEPARTURE_SECONDS : DEPARTURE_SECONDS;
+      const continuingPlay =
+        drawing && state.phase === "playing" && lastPhase === "playing" && state.tick > lastTick;
+      const spacing = reduced ? REDUCED_WAVE_DEPARTURE_SPACING : WAVE_DEPARTURE_SPACING;
+      let waveIndex = 0;
+      for (const view of balls) {
+        const active = incoming.get(view.id);
+        if (continuingPlay && view.temporary && !active && !view.departure)
+          startDeparture(view, waveIndex++ * spacing);
+        if (view.departure) {
+          view.departure.age += Math.max(0, Math.min(0.1, dt));
+          if (view.departure.age < duration) continue;
           view.departure = null;
           view.id = -1;
           view.mesh.visible = false;
         }
-        const active = state.phase === "finished" || hide ? undefined : state.balls[index];
+        if (active && view.id === active.id) {
+          slots.set(view, active);
+          incoming.delete(active.id);
+        } else free.push(view);
+      }
+      // Preserve the live views while an expired wave lifts, even if a new wave arrives.
+      const liftingWave = balls.some((view) => view.departure?.expiredWave);
+      let nextFree = 0;
+      for (const active of incoming.values()) {
+        let view = free[nextFree++];
+        if (!view && liftingWave && balls.length < MAX_LIVE_BALLS + MULTIBALL_BONUS) {
+          view = makeBall();
+          balls.push(view);
+        }
+        if (view) slots.set(view, active);
+      }
+      lastPhase = state.phase;
+      const well = state.pickups?.gravity;
+      balls.forEach((view) => {
+        const departing = view.departure;
+        if (departing) {
+          const age = Math.max(0, departing.age);
+          view.mesh.position.copy(departing.start);
+          if (!reduced) view.mesh.position.y += departureLift(age);
+          view.mesh.scale.setScalar(departing.scale * (reduced ? 1 - age / duration : 1));
+          view.occluded.position.copy(view.mesh.position);
+          view.occluded.scale.copy(view.mesh.scale);
+          view.spin.place(view.mesh.position.y);
+          view.trail.count = reduced ? 0 : departing.count;
+          for (let part = 0; part < view.trail.count; part++) {
+            matrix.fromArray(departing.tail, part * 16);
+            matrix.elements[13]! += departureLift(Math.max(0, age - part * 0.008));
+            view.trail.setMatrixAt(part, matrix);
+          }
+          view.trail.visible = view.trail.count > 0;
+          view.trail.instanceMatrix.needsUpdate = view.trail.count > 0;
+          return;
+        }
+        const active = slots.get(view);
         if (active && (active.id !== view.id || state.tick < lastTick)) {
           view.appearance = 0;
           view.appearing = true;
@@ -152,15 +202,27 @@ export function createBallView(root: Group) {
         }
         const appearance = view.appearance * view.appearance * (3 - 2 * view.appearance);
         const owner =
-          active?.phase === "ready" ? active.seat : active ? owners?.get(active.id) : undefined;
+          active?.phase === "ready"
+            ? active.seat
+            : active
+              ? (owners?.get(active.id) ?? (active.temporary ? active.striker : undefined))
+              : undefined;
         const colour = owner === undefined ? 0xe4f7ff : SEATS[owner]!.colour;
+        const warped =
+          well &&
+          active?.phase === "active" &&
+          state.elapsed < well.until &&
+          Math.abs(active.spin ?? 0) > 0.25 &&
+          (active.position.x - well.position.x) ** 2 + (active.position.y - well.position.y) ** 2 <
+            well.radius ** 2;
         view.tailMaterial.color.setHex(colour);
+        if (warped) view.tailMaterial.color.lerp(WARP_TRAIL_COLOUR, 0.56);
         view.tailMaterial.color.multiplyScalar(2);
         view.material.color.setHex(colour);
         view.material.emissive.setHex(colour);
         view.aura.material.uniforms.colour!.value.setHex(colour);
         view.occluded.material.color.setHex(colour);
-        view.tailMaterial.opacity = 0.45 * appearance;
+        view.tailMaterial.opacity = (warped ? 0.72 : 0.45) * appearance;
         view.spin.update(active, state.tick, reduced);
         view.mesh.visible = Boolean(active);
         view.mesh.scale.setScalar(appearance);
@@ -179,6 +241,7 @@ export function createBallView(root: Group) {
         if (!active || active.phase !== "active" || active.id !== view.id || state.tick < lastTick)
           view.history.reset();
         view.id = active?.id ?? -1;
+        view.temporary = active?.temporary === true;
         if (active?.phase === "active")
           view.history.push(state.tick * FIXED_DT, active.position.x, active.position.y);
         const count =
@@ -189,6 +252,7 @@ export function createBallView(root: Group) {
                 Math.hypot(active.velocity.x, active.velocity.y),
                 Math.min(trailLimit, 20),
                 view.samples,
+                warped,
               );
         view.trail.count = count;
         view.trail.visible = count > 0;

@@ -11,8 +11,8 @@ it("announces every ball and pickup unlock from the real 100-level curve", () =>
     const messages = levelHighlights(level);
     expect(messages.length).toBeGreaterThan(0);
     expect(messages.includes("EXTRA BALL")).toBe(after.maxBalls > before.maxBalls);
-    expect(messages.includes("PICKUPS INTRODUCED")).toBe(level === 5);
-    expect(messages.includes("MORE PICKUPS")).toBe(
+    expect(messages.includes("HEALTH DROPS")).toBe(level === 5);
+    expect(messages.includes("MORE HEALTH DROPS")).toBe(
       after.pickupCount > before.pickupCount && before.pickupCount > 0,
     );
     expect(messages.every((m) => m.length <= 20)).toBe(true);

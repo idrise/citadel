@@ -1,6 +1,8 @@
-import { Group, Mesh } from "three";
+import { Group, Mesh, MeshBasicMaterial } from "three";
 import { expect, it } from "vite-plus/test";
+import { ARENA } from "../simulation/arena";
 import { createMatch } from "../simulation/match";
+import { SUPPLIES } from "../simulation/supplies";
 import type { GameEvent } from "../simulation/types";
 import { createEffects } from "./effects";
 import { disposeScene } from "./dispose-scene";
@@ -18,25 +20,65 @@ const hit: GameEvent = {
   radius: 0.32,
   returnTo: { x: 1, y: 1 },
 };
-it.each(["ball", "shield"] as const)(
-  "uses the bounded spark pool for %s contacts and suppresses it with reduced effects",
-  (type) => {
-    const root = new Group(),
-      effects = createEffects(root),
-      state = createMatch();
-    const saved = structuredClone(state);
-    const event = { ...hit, type, seat: type === "shield" ? 0 : -1, piece: null, otherBallId: 1 };
-    effects.emit(event, false);
-    effects.update(0.05, false, state);
-    expect(root.children.filter((c) => c.name === "impact-feedback" && c.visible)).toHaveLength(1);
-    effects.reset();
-    effects.emit(event, true);
-    effects.update(0.05, true, state);
-    expect(root.children.filter((c) => c.name === "impact-feedback" && c.visible)).toHaveLength(0);
-    expect(state).toEqual(saved);
-    disposeScene(root);
-  },
-);
+it.each([
+  ["wall", -ARENA.ballRadius * 0.5],
+  ["paddle", -ARENA.ballRadius * 0.5],
+  ["shield", -ARENA.ballRadius * 0.5],
+  ["ball", 0],
+  ["damage", hit.radius!],
+  ["collection", SUPPLIES.radius],
+  ["powerup", SUPPLIES.radius],
+] as const)("starts %s sparks at the contact, then spreads and fades them", (type, offset) => {
+  const root = new Group(),
+    effects = createEffects(root),
+    state = createMatch();
+  const saved = structuredClone(state);
+  const event: GameEvent = {
+    ...hit,
+    type,
+    ...(type === "powerup" ? { power: "shield" } : {}),
+    impact: {
+      normal: { x: 0, y: -1 },
+      incoming: { x: 0, y: 24 },
+      outgoing: { x: 0, y: -24 },
+      time: 0,
+      spin: 0,
+    },
+  };
+  const groups = () => root.children.filter((c) => c.name === "impact-feedback" && c.visible);
+  effects.emit(event, false, 10, 2, state);
+  effects.update(0, false, state, 10, 2);
+  expect(groups()).toHaveLength(1);
+  const sparks = groups()[0]!.children.filter(
+    (c) => c.name === "impact-spark" && c.visible,
+  ) as Mesh<import("three").BufferGeometry, MeshBasicMaterial>[];
+  expect(sparks).toHaveLength(2);
+  const [left, right] = sparks;
+  expect(left!.position.z).toBeCloseTo(-offset);
+  expect(right!.position.distanceTo(left!.position)).toBeCloseTo(0);
+  expect(left!.material.opacity).toBe(0);
+  effects.update(0.035, false, state, 10, 2);
+  expect(left!.position.x).toBeLessThan(0);
+  expect(right!.position.x).toBeGreaterThan(0);
+  const opacity = left!.material.opacity;
+  const position = left!.position.clone();
+  effects.update(0, false, state, 10, 2);
+  expect(left!.position).toEqual(position);
+  expect(left!.material.opacity).toBe(opacity);
+  effects.update(0.1, false, state, 10, 2);
+  expect(left!.material.opacity).toBeLessThan(opacity);
+  effects.update(0.1, false, state, 10, 2);
+  expect(sparks.every((spark) => !spark.visible || !spark.parent!.visible)).toBe(true);
+  expect(groups()).toHaveLength(type === "powerup" ? 1 : 0);
+  effects.reset();
+  effects.emit(event, true);
+  effects.update(0.05, true, state);
+  expect(
+    groups().some((group) => group.children.some((c) => c.name === "impact-spark" && c.visible)),
+  ).toBe(false);
+  expect(state).toEqual(saved);
+  disposeScene(root);
+});
 it("tints each active ball and trail with its last striker, while ready balls use the revenge recipient", () => {
   const root = new Group(),
     balls = createBallView(root),

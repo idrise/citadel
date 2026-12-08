@@ -24,6 +24,7 @@ export interface EdgeOptions {
   angle?: number;
   opacity?: number;
   power?: number;
+  pixelRatio?: number;
 }
 
 /** Face-normal discontinuities select creases; coplanar triangle diagonals and smooth facets disappear. */
@@ -105,7 +106,7 @@ export function createStrokeFactory(
         Math.max(1, viewport.z),
         Math.max(1, viewport.w),
       );
-      material.uniforms.pixelRatio!.value = renderer.getPixelRatio();
+      material.uniforms.pixelRatio!.value = options.pixelRatio ?? renderer.getPixelRatio();
       material.uniformsNeedUpdate = true;
     };
     return mesh;

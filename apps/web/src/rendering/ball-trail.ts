@@ -24,16 +24,16 @@ export function createBallTrail() {
       times[slot] = time;
       xs[slot] = x;
       ys[slot] = y;
-      while (size > 2 && times[index(1)]! < time - 0.15) {
+      while (size > 2 && times[index(1)]! < time - 0.25) {
         start = index(1);
         size--;
       }
     },
-    sample(time: number, speed: number, count: number, output: Float32Array) {
+    sample(time: number, speed: number, count: number, output: Float32Array, warped = false) {
       if (size < 2 || count < 2) return 0;
       const window = Math.min(
-          0.075 + 0.015 * Math.max(0, Math.min(1, (speed - 14) / 46)),
-          4.8 / Math.max(1, speed),
+          warped ? 0.22 : 0.075 + 0.015 * Math.max(0, Math.min(1, (speed - 14) / 46)),
+          (warped ? 7.2 : 4.8) / Math.max(1, speed),
         ),
         duration = Math.min(window, time - times[start]!);
       if (duration <= 0) return 0;

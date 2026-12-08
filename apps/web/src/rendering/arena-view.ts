@@ -7,7 +7,9 @@ import { resizePaddle } from "./paddle-shape";
 import { createLevelIntro } from "./level-intro";
 import { createWorldTitleAnchor } from "./world-title-anchor";
 import type { PerspectiveCamera } from "three";
-import { createSupplyView } from "./supply-view";
+import { createSupplyView, type OnSupplyArrival } from "./supply-view";
+import { createGravityWarpView } from "./gravity-warp-view";
+import { createPickupShieldView } from "./pickup-shield-view";
 import {
   ARENA,
   batHalfAngle,
@@ -77,10 +79,12 @@ export function createArenaView(
   const placeTitle = createWorldTitleAnchor(titleSign.root);
   titleSign.root.name = "citadel-title";
   let titleRise = 0;
-  const reflection = createArenaReflections(humanSeat, initial, mobile);
+  const gravity = createGravityWarpView(stage.root);
+  const reflection = createArenaReflections(humanSeat, initial, mobile, gravity.grid);
   stage.root.add(...reflection.meshes);
   const balls = createBallView(stage.root);
   const supplies = createSupplyView(stage.root);
+  const shields = createPickupShieldView(stage.root);
   const guide = createAimGuide(stage.root);
   const effects = createEffects(stage.root);
   const paddleBlur = createPaddleBlur(stage.root, stage.paddles);
@@ -151,7 +155,7 @@ export function createArenaView(
     },
     reset(animate = false) {
       lastEvent = -1;
-      supplies.reset();
+      supplies.reset(animate);
       paddleBlur.reset();
       if (animate) balls.depart();
       else effects.reset();
@@ -165,7 +169,7 @@ export function createArenaView(
     get victoryLight() {
       return victoryLight;
     },
-    update(state: MatchState, dt: number, options: ViewOptions) {
+    update(state: MatchState, dt: number, options: ViewOptions, onSupplyArrival?: OnSupplyArrival) {
       if (victorySeat !== options.humanSeat) {
         victorySeat = options.humanSeat;
         victory = createVictoryMorph(victorySeat);
@@ -238,7 +242,9 @@ export function createArenaView(
         options.menu?.introDuration,
         options.menu?.debug,
       );
-      supplies.update(state, dt, options.reducedEffects, options.humanSeat, options.portrait);
+      supplies.update(state, dt, options.reducedEffects, onSupplyArrival, options.humanSeat);
+      gravity.update(state, dt);
+      shields.update(state, dt, options.reducedEffects);
       for (const rail of stage.rails) rail.mesh.visible = false;
       for (const group of [...stage.paddles, ...stage.marks, ...stage.health.flat()])
         group.visible = false;

@@ -13,9 +13,9 @@ export function levelHighlights(requested: number, previousLevel = requested - 1
     messages.push(BAT_PROFILES[current.batProfile].label);
   if (current.maxBalls > previous.maxBalls) messages.push("EXTRA BALL");
   if (current.maxBalls < previous.maxBalls) messages.push("FEWER BALLS");
-  if (current.pickupCount < previous.pickupCount) messages.push("FEWER PICKUPS");
+  if (current.pickupCount < previous.pickupCount) messages.push("FEWER HEALTH DROPS");
   if (current.pickupCount > previous.pickupCount)
-    messages.push(previous.pickupCount === 0 ? "PICKUPS INTRODUCED" : "MORE PICKUPS");
+    messages.push(previous.pickupCount === 0 ? "HEALTH DROPS" : "MORE HEALTH DROPS");
   if (current.arenaShape !== previous.arenaShape)
     messages.push(`${current.arenaShape.toUpperCase()} ARENA`);
   if (current.level === 100 && previous.level < 100) messages.push("ELITE BOTS");

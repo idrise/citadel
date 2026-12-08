@@ -32,3 +32,16 @@ it("keeps a curved history through a dropped frame and resets on reused/backward
   history.reset();
   expect(history.sample(0.01, 20, 20, output)).toBe(0);
 });
+
+it("shows more of a warped turn with the same instance budget", () => {
+  const history = createBallTrail();
+  const ordinary = new Float32Array(16);
+  const warped = new Float32Array(16);
+  for (let tick = 0; tick <= 60; tick++) {
+    const turn = (tick / 60) * Math.PI;
+    history.push(tick / 60, Math.cos(turn), Math.sin(turn));
+  }
+  expect(history.sample(1, 24, 8, ordinary)).toBe(8);
+  expect(history.sample(1, 24, 8, warped, true)).toBe(8);
+  expect(warped[15]).toBeGreaterThan(ordinary[15]! * 2.5);
+});

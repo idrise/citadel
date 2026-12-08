@@ -10,7 +10,7 @@ import {
   TorusGeometry,
   Vector3,
 } from "three";
-import { MAX_BALLS } from "../simulation/arena";
+import { MAX_LIVE_BALLS } from "../simulation/arena-tuning";
 import { serveDirection } from "../simulation/aim";
 import { sweepWalls } from "../simulation/collision";
 import type { MatchState } from "../simulation/types";
@@ -28,7 +28,7 @@ export function createReadyCharge(root: Group) {
       toneMapped: false,
       blending: AdditiveBlending,
     }),
-    MAX_BALLS * 2,
+    MAX_LIVE_BALLS * 2,
   );
   const arrow = new InstancedMesh(
     new ConeGeometry(0.18, 0.45, 3),
@@ -38,7 +38,7 @@ export function createReadyCharge(root: Group) {
       depthWrite: false,
       toneMapped: false,
     }),
-    MAX_BALLS * 2,
+    MAX_LIVE_BALLS * 2,
   );
   ring.name = "ready-ball-halos";
   arrow.name = "ready-ball-chevrons";
@@ -51,7 +51,7 @@ export function createReadyCharge(root: Group) {
   const flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2),
     rotation = new Quaternion(),
     up = new Vector3(0, 1, 0);
-  for (let i = 0; i < MAX_BALLS * 2; i++) {
+  for (let i = 0; i < MAX_LIVE_BALLS * 2; i++) {
     ring.setColorAt(i, colour);
     arrow.setColorAt(i, colour);
   }

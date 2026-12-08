@@ -1,4 +1,4 @@
-import { Shape, ShapeGeometry } from "three";
+import { Shape, ShapeGeometry, type Object3D } from "three";
 import { fortress, SQUARE_ARENA, type ArenaGeometry } from "../simulation/arena";
 import { polygonEdges } from "../simulation/polygon";
 import { createFloorReflection, createFrostedReflection } from "./floor-reflection";
@@ -9,6 +9,7 @@ export function createArenaReflections(
   humanSeat: number,
   initial: ArenaGeometry = SQUARE_ARENA,
   mobile = false,
+  unreflected?: Object3D,
 ) {
   const floor = createFloorReflection(mobile ? 256 : 512);
   const walls = Array.from({ length: mobile ? 0 : 12 }, () =>
@@ -23,10 +24,13 @@ export function createArenaReflections(
     const draw = mesh.onBeforeRender.bind(mesh);
     mesh.onBeforeRender = function (...args) {
       const visibility = meshes.map((other) => other.visible);
+      const wasVisible = unreflected?.visible ?? false;
       for (const other of meshes) if (other !== mesh) other.visible = false;
+      if (unreflected) unreflected.visible = false;
       try {
         draw(...args);
       } finally {
+        if (unreflected) unreflected.visible = wasVisible;
         meshes.forEach((other, i) => {
           other.visible = visibility[i]!;
         });
