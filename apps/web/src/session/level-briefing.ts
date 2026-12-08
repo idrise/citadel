@@ -49,9 +49,7 @@ export function levelBriefingLines(
   debug = false,
 ) {
   return [
-    ...(demotedFrom === undefined
-      ? []
-      : [{ text: `DEMOTED FROM ${String(demotedFrom).padStart(2, "0")}`, colour: 0xffab83 }]),
+    ...(demotedFrom === undefined ? [] : [{ text: "DEMOTED", colour: 0xffab83 }]),
     ...levelHighlights(level, previousLevel).map((text) => ({ text, colour: 0x9ceaff })),
     {
       text: debug ? "DEBUG - PROGRESS NOT SAVED" : lossMessage(level, lossLevel),

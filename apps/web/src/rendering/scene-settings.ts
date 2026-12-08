@@ -5,11 +5,10 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
-  ShaderMaterial,
   type PerspectiveCamera,
 } from "three";
 import { qualityLabel } from "./quality";
-import { createNeonLettering } from "./neon-lettering";
+import { createTexturedLettering } from "./textured-lettering";
 import { disposeScene } from "./dispose-scene";
 import { createFeatureEdges } from "./feature-edges";
 export type SettingKey = "effectsVolume" | "musicVolume" | "graphicsQuality" | "mouseSensitivity";
@@ -165,7 +164,10 @@ export function settingsTargets(
   ];
 }
 /** Procedural camera-mounted panel; transparent DOM controls supply semantics and gestures only. */
-export function createSceneSettings(camera: PerspectiveCamera) {
+export function createSceneSettings(
+  camera: PerspectiveCamera,
+  createLabel = createTexturedLettering(),
+) {
   const root = new Group();
   root.name = "scene-settings";
   camera.add(root);
@@ -184,7 +186,7 @@ export function createSceneSettings(camera: PerspectiveCamera) {
     return mesh;
   };
   const panel = box("settings-panel"),
-    title = createNeonLettering("SETTINGS", 22, 0x9ceaff);
+    title = createLabel("SETTINGS", 22, 0x9ceaff);
   root.add(title);
   let progress = new Group(),
     progressKey = "";
@@ -202,9 +204,9 @@ export function createSceneSettings(camera: PerspectiveCamera) {
     ] as const
   ).map(([key, text]) => {
     const body = box(`settings:${key}`),
-      label = createNeonLettering(text, key === "report" || key === "benchmark" ? 13 : 16);
+      label = createLabel(text, key === "report" || key === "benchmark" ? 13 : 16);
     if (key === "resetProgress") {
-      const detail = createNeonLettering("PROGRESS", 13);
+      const detail = createLabel("PROGRESS", 13);
       detail.position.y = -18;
       label.add(detail);
     }
@@ -225,7 +227,7 @@ export function createSceneSettings(camera: PerspectiveCamera) {
         ? [0, 1, 2].map((step) => `GRAPHICS ${qualityLabel(step).toUpperCase()}`)
         : [row.text]
     ).map((value) => {
-      const text = createNeonLettering(value, 15, 0x9ceaff);
+      const text = createLabel(value, 15, 0x9ceaff);
       group.add(text);
       return { text, width: new Box3().setFromObject(text).getSize(new Vector3()).x };
     });
@@ -247,19 +249,6 @@ export function createSceneSettings(camera: PerspectiveCamera) {
       thumb,
     };
   });
-  for (const label of [
-    title,
-    ...buttons.map((button) => button.label),
-    ...sliders.flatMap((row) => row.labels.map((label) => label.text)),
-  ])
-    label.traverse((node) => {
-      if (
-        node instanceof Mesh &&
-        node.material instanceof ShaderMaterial &&
-        node.material.name === "NeonFeatureEdges"
-      )
-        node.material.uniforms.strokeWidth!.value = 0.85;
-    });
   return {
     update(state: SceneSettingsState | undefined, width: number, height: number) {
       root.visible = Boolean(state);
@@ -284,11 +273,9 @@ export function createSceneSettings(camera: PerspectiveCamera) {
           disposeScene(progress);
           progress = new Group();
           progress.name = "settings-level-status";
-          progress.add(
-            createNeonLettering(`LEVEL ${String(state.level).padStart(2, "0")}`, 16, 0x9ceaff),
-          );
+          progress.add(createLabel(`LEVEL ${String(state.level).padStart(2, "0")}`, 16, 0x9ceaff));
           if ((state.bestLevel ?? 0) > 0) {
-            const best = createNeonLettering(
+            const best = createLabel(
               `BEST ${String(state.bestLevel).padStart(2, "0")}`,
               13,
               0xffcf79,
@@ -296,14 +283,6 @@ export function createSceneSettings(camera: PerspectiveCamera) {
             best.position.y = -21;
             progress.add(best);
           }
-          progress.traverse((node) => {
-            if (
-              node instanceof Mesh &&
-              node.material instanceof ShaderMaterial &&
-              node.material.name === "NeonFeatureEdges"
-            )
-              node.material.uniforms.strokeWidth!.value = 0.8;
-          });
           root.add(progress);
           progressKey = key;
         }

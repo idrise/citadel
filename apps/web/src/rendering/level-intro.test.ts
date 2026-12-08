@@ -82,7 +82,9 @@ it("adds reflected demotion lettering and leaves the world bright with no foregr
     arena = createArena(4);
   // The previous level can have a different roster from the demoted-to level.
   intro.update(7, 1, arena, 0, false, { from: 8, to: 7, count: 6 });
-  expect(intro.root.getObjectByName("neon-text:DEMOTED FROM 08")).toBeDefined();
+  expect(intro.root.getObjectByName("neon-text:DEMOTED")).toBeDefined();
+  expect(intro.root.getObjectByName("neon-text:LEVEL 07")).toBeDefined();
+  expect(intro.root.getObjectByName("neon-text:DEMOTED FROM 08")).toBeUndefined();
   const overlay = createMenuOverlay();
   expect(
     overlay.update({ mode: "level", level: 7, count: 4, elapsed: 0, reduced: true }, 0, 390, 844),

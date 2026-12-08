@@ -5,6 +5,7 @@ import { morphPosts, type PostReveal } from "../simulation/arena-transition";
 import type { Vec2 } from "../simulation/vector";
 import { resizePaddle } from "./paddle-shape";
 import { createLevelIntro } from "./level-intro";
+import type { CreateLettering } from "./textured-lettering";
 import { createWorldTitleAnchor } from "./world-title-anchor";
 import type { PerspectiveCamera } from "three";
 import { createSupplyView, type OnSupplyArrival } from "./supply-view";
@@ -63,6 +64,7 @@ export function createArenaView(
   humanSeat = 0,
   initial: ArenaGeometry = SQUARE_ARENA,
   mobile = false,
+  createLabel?: CreateLettering,
 ) {
   const roster = {
     ...initial,
@@ -74,7 +76,7 @@ export function createArenaView(
     ].sort((a, b) => a.id - b.id),
   };
   const stage = createStage(humanSeat, roster);
-  const intro = createLevelIntro(stage.root);
+  const intro = createLevelIntro(stage.root, createLabel);
   const titleSign = createLevelIntro(stage.root);
   const placeTitle = createWorldTitleAnchor(titleSign.root);
   titleSign.root.name = "citadel-title";
@@ -100,7 +102,7 @@ export function createArenaView(
   return {
     root: stage.root,
     placeTitle(camera: PerspectiveCamera, width: number, height: number) {
-      placeTitle(camera, width, height, titleSign.raisedY);
+      placeTitle(camera, width, height, titleSign.raisedY, displayArena.vertices);
     },
     dispose: () => reflection.dispose(),
     captureTransition(frame: TitleFrame): TitleFrame {

@@ -2,6 +2,7 @@ import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { installVirtualBrowserControls } from "../tests/virtual-input.ts";
 const directory = "artifacts/reviews/m09/scene-retry-gap",
   origin = process.argv[2] ?? "http://localhost:5177";
 await mkdir(directory, { recursive: true });
@@ -17,17 +18,17 @@ try {
       deviceScaleFactor: 1,
     });
     const page = await context.newPage();
+    await page.addInitScript(installVirtualBrowserControls);
     page.on("pageerror", (e) => errors.push(e.stack));
     await page.route("**/__retry-gap", (r) =>
       r.fulfill({
         contentType: "text/html",
-        body: '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/app/styles.css?direct"><div id="review"></div>',
+        body: '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/app/styles.css?direct"><script type="module" src="/@vite/client"></script><div id="review"></div>',
       }),
     );
     await page.goto(`${origin}/__retry-gap`);
     for (const [count, mode] of [
       [2, "gap"],
-      [3, "previous"],
       [3, "gap"],
       [4, "spectator"],
       [6, "spectator"],
@@ -59,7 +60,7 @@ try {
         path: `${directory}/${mobile ? "phone" : "desktop"}-${count}-${mode}.png`,
       });
       if (mode === "spectator") {
-        const retry = page.getByRole("button", { name: "Retry level 5", exact: true });
+        const retry = page.getByRole("button", { name: "Retry", exact: true });
         assert.equal(await retry.evaluate((e) => getComputedStyle(e).opacity), "0");
         assert.equal(await page.locator(".elimination-actions").count(), 0);
       }
@@ -72,7 +73,7 @@ try {
     `${directory}/report.json`,
     JSON.stringify(
       {
-        kind: "Authored previous/current triangle poses and scene spectator controls",
+        kind: "Authored wall reach poses and scene spectator controls",
         samples,
         errors,
       },

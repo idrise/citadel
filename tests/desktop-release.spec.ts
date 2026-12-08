@@ -38,7 +38,12 @@ test("fresh six-seat desktop round exports an honest local result and resets on 
     name: /^(Next level|Retry|Play again)$/,
     exact: true,
   });
-  for (let seconds = 0; seconds < 240 && !(await rematch.isVisible()); seconds += 2)
+  const phase = page.getByLabel("Round phase", { exact: true });
+  for (
+    let seconds = 0;
+    seconds < 240 && ((await phase.textContent()) !== "finished" || !(await rematch.isVisible()));
+    seconds += 2
+  )
     await page.clock.runFor(2000);
   await expect(rematch).toBeVisible();
   await expect(page.locator(".menu-panel")).toHaveCount(0);

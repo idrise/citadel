@@ -144,17 +144,18 @@ it("keeps the star bright while allowing the player to continue during the victo
   for (const mode of ["victory", "defeat"] as const)
     for (const reduced of [false, true]) {
       const overlay = createMenuOverlay();
+      const actions = mode === "defeat" ? ["retry", "back", "options"] : ["rematch", "options"];
       for (const elapsed of [0, VICTORY_MORPH_SECONDS, VICTORY_HOLD_SECONDS - 0.01]) {
         expect(
           overlay.update({ mode, elapsed, count: 4, reduced }, 1, 1280, 900).map((c) => c.action),
-        ).toEqual(elapsed < 0.9 ? [] : ["rematch", "options"]);
+        ).toEqual(mode === "victory" && elapsed < 0.9 ? [] : actions);
         expect(overlay.backgroundGain).toBe(1);
       }
       expect(
         overlay
           .update({ mode, elapsed: VICTORY_HOLD_SECONDS, count: 4, reduced }, 2, 1280, 900)
           .map((c) => c.action),
-      ).toEqual(["rematch", "options"]);
+      ).toEqual(actions);
       expect(overlay.backgroundGain).toBeLessThan(0.2);
       overlay.dispose();
     }

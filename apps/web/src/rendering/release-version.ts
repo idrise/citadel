@@ -1,19 +1,13 @@
-import { Box3, Mesh, ShaderMaterial, Vector3, type PerspectiveCamera } from "three";
-import { createNeonLettering } from "./neon-lettering";
+import { Box3, Vector3, type PerspectiveCamera } from "three";
+import { createTexturedLettering } from "./textured-lettering";
 /** A quiet fixed-size foreground label, inside the viewport's existing safe-area bounds. */
-export function createReleaseVersion(camera: PerspectiveCamera, version: string) {
-  const root = createNeonLettering(`V${version}`, 12, 0xa9bac8);
+export function createReleaseVersion(
+  camera: PerspectiveCamera,
+  version: string,
+  createLabel = createTexturedLettering(),
+) {
+  const root = createLabel(`V${version}`, 12, 0xa9bac8, 0.55);
   root.name = "release-version";
-  root.traverse((node) => {
-    if (
-      node instanceof Mesh &&
-      node.material instanceof ShaderMaterial &&
-      node.material.name === "NeonFeatureEdges"
-    ) {
-      node.material.uniforms.strokeWidth!.value = 0.65;
-      node.material.uniforms.neonColour!.value.multiplyScalar(0.55);
-    }
-  });
   camera.add(root);
   const size = new Box3().setFromObject(root).getSize(new Vector3());
   return {

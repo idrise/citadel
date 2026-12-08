@@ -30,10 +30,20 @@ for (const action of ["Back", "Retry"] as const)
     await page.keyboard.up("KeyD");
     await expect(page.getByLabel("Coral health", { exact: true })).toHaveText("0");
     await expect(page.getByLabel("Round phase", { exact: true })).toHaveText("playing");
+    await expect(page.getByLabel("Elimination result", { exact: true })).toHaveText(
+      "Level failed. Back to title or retry.",
+    );
     await expect.poll(() => page.evaluate(() => Boolean(document.pointerLockElement))).toBe(false);
-    await expect(page.getByRole("button", { name: "Retry level 1", exact: true })).toBeVisible();
-    const retry = page.getByRole("button", { name: "Retry level 1", exact: true });
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await expect(retry).toHaveCount(1);
+    await expect(retry).toBeVisible();
     await expect(retry).toHaveCSS("opacity", "0");
+    expect(
+      await retry.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        return Math.abs(rect.left + rect.width / 2 - window.innerWidth / 2);
+      }),
+    ).toBeLessThan(1);
     await expect(retry.locator("..")).toHaveClass("scene-controls");
     await expect(page.locator(".elimination-actions")).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("early-loss.png") });
@@ -60,7 +70,23 @@ for (const action of ["Back", "Retry"] as const)
       await page.clock.runFor(2000);
       expect(await page.locator(".diagnostics").textContent()).toBe(before);
       await page.getByRole("button", { name: "Start", exact: true }).click();
-    } else await retry.click();
+    } else {
+      const bounds = await retry.boundingBox();
+      await retry.evaluate((button) => button.setAttribute("data-navigation", "same"));
+      const phase = page.getByLabel("Round phase", { exact: true });
+      for (
+        let seconds = 0;
+        seconds < 180 && (await phase.textContent()) !== "finished";
+        seconds += 2
+      )
+        await page.clock.runFor(2000);
+      await expect(phase).toHaveText("finished");
+      await expect(retry).toBeVisible();
+      await expect(retry).toHaveAttribute("data-navigation", "same");
+      expect(await retry.boundingBox()).toEqual(bounds);
+      await page.screenshot({ path: testInfo.outputPath("same-retry-after-round.png") });
+      await retry.click();
+    }
     expect(
       await page.evaluate(() => JSON.parse(localStorage.getItem("citadel.progress.v1")!).rounds),
     ).toBe(rounds);
@@ -77,7 +103,7 @@ test.describe("touch scene retry", () => {
       context,
     }, testInfo) => {
       test.setTimeout(120000);
-      await openGame(page, true, 8);
+      await openGame(page, true, 4);
       await choosePlayers(page, 6);
       await openSettings(page);
       await configureGame(page, { music: false, effectsVolume: 0 });
@@ -105,8 +131,15 @@ test.describe("touch scene retry", () => {
         await page.clock.runFor(2000);
       await expect(page.getByLabel("Gold health", { exact: true })).toHaveText("0");
       await expect(page.getByLabel("Round phase", { exact: true })).toHaveText("playing");
-      const retry = page.getByRole("button", { name: "Retry level 1", exact: true });
+      const retry = page.getByRole("button", { name: "Retry", exact: true });
+      await expect(retry).toHaveCount(1);
       await expect(retry).toHaveCSS("opacity", "0");
+      expect(
+        await retry.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          return Math.abs(rect.left + rect.width / 2 - window.innerWidth / 2);
+        }),
+      ).toBeLessThan(1);
       await page.screenshot({ path: testInfo.outputPath("touch-scene-retry.png") });
       const progress = await page.evaluate(() => localStorage.getItem("citadel.progress.v1"));
       await page

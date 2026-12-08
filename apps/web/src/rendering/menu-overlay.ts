@@ -3,7 +3,6 @@ import { createReleaseVersion } from "./release-version";
 import { createSceneSettings, type SettingsTarget } from "./scene-settings";
 import { createDebugLabel } from "./debug-label";
 import { createLevelStatus } from "./level-status";
-import { createSpectatorMenu } from "./scene-spectator";
 import { VICTORY_HOLD_SECONDS } from "./victory-morph";
 import {
   AmbientLight,
@@ -20,23 +19,23 @@ import {
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { createSceneMenu, type SceneMenuState, type SceneAction } from "./scene-menu";
 import { disposeScene } from "./dispose-scene";
+import { createTexturedLettering } from "./textured-lettering";
 
 export const MENU_BACKGROUND_GAIN = 0.14;
 /** A camera-mounted 3D foreground. The arena keeps its own camera and exposure. */
-export function createMenuOverlay() {
+export function createMenuOverlay(createLabel = createTexturedLettering()) {
   const scene = new Scene(),
     camera = new PerspectiveCamera(44, 1, 0.1, 200);
   scene.add(camera, new AmbientLight(0xbad9ff, 0.9));
   const light = new DirectionalLight(0xf1f8ff, 2.5);
   light.position.set(3, 5, 8);
   scene.add(light);
-  const menu = createSceneMenu(camera);
-  const debug = createDebugLabel(camera);
-  const level = createLevelStatus(camera);
-  const version = createReleaseVersion(camera, BUILD_INFO.version);
-  const settings = createSceneSettings(camera);
+  const menu = createSceneMenu(camera, createLabel);
+  const debug = createDebugLabel(camera, createLabel);
+  const level = createLevelStatus(camera, createLabel);
+  const version = createReleaseVersion(camera, BUILD_INFO.version, createLabel);
+  const settings = createSceneSettings(camera, createLabel);
   let settingsTargets: SettingsTarget[] = [];
-  const spectator = createSpectatorMenu(camera);
   const dimmer = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, gain: { value: 1 } },
     vertexShader:
@@ -63,10 +62,7 @@ export function createMenuOverlay() {
     scene,
     camera,
     dimmer,
-    hover: (action: SceneAction | null) => {
-      menu.hover(action);
-      spectator.hover(action);
-    },
+    hover: (action: SceneAction | null) => menu.hover(action),
     get settingsTargets() {
       return settingsTargets;
     },
@@ -84,7 +80,11 @@ export function createMenuOverlay() {
         state.elapsed < VICTORY_HOLD_SECONDS;
       const target = state.settings?.open
         ? MENU_BACKGROUND_GAIN
-        : state.mode === "hidden" || state.mode === "level" || state.mode === "title" || celebrating
+        : state.mode === "hidden" ||
+            state.mode === "level" ||
+            state.mode === "title" ||
+            state.mode === "spectating" ||
+            celebrating
           ? 1
           : MENU_BACKGROUND_GAIN;
       gain =
@@ -99,12 +99,11 @@ export function createMenuOverlay() {
       // Direct rendering blends over display-encoded pixels; the composer dims linear colour.
       veil.opacity = 1 - displayGain.setScalar(gain).convertLinearToSRGB().r;
       const controls = menu.update(state, width, height);
-      const liveControls = spectator.update(state.spectator, width, height);
       settingsTargets = settings.update(state.settings, width, height);
       debug.update(state.debug ?? false, width, height);
       level.update(state, width, height);
       version.update(width, height);
-      return [...controls, ...liveControls];
+      return controls;
     },
     renderDirect(renderer: WebGLRenderer) {
       const autoClear = renderer.autoClear;

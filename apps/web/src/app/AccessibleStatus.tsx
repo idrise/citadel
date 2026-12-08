@@ -1,8 +1,9 @@
 import { BUILD_INFO } from "./build-info";
 import { containersProtected } from "../simulation/protection";
 import { levelHighlights, lossMessage } from "../session/level-briefing";
+import { levelStartCue } from "../session/level-start-cue";
 import { clampPaddleAngle, fortress } from "../simulation/arena";
-import { SUPPLIES } from "../simulation/supplies";
+import { PICKUP_NAMES, SUPPLIES } from "../simulation/supplies";
 import { VICTORY_HOLD_SECONDS } from "../rendering/victory-morph";
 import type { SessionSnapshot } from "../session/session";
 import { SEATS } from "../rendering/palette";
@@ -17,9 +18,16 @@ export function AccessibleStatus({
 }) {
   const { state } = snapshot;
   const home = fortress(humanSeat, state.arena);
+  const startCue =
+    snapshot.started && !snapshot.paused
+      ? levelStartCue(state.phase, state.countdown, state.elapsed)?.text
+      : undefined;
   return (
     <div className="sr-only" aria-live="off">
       <output aria-label="Release version">V{BUILD_INFO.version}</output>
+      <output aria-label="Level start countdown" aria-live="polite" aria-atomic="true">
+        {startCue}
+      </output>
       <p id="game-controls">
         Relative mouse steers. Click or Space serves. A/D or arrows also steer. Escape releases the
         mouse and pauses. On touch screens, drag left or right to steer and tap to serve.
@@ -28,7 +36,7 @@ export function AccessibleStatus({
         state.phase !== "finished" &&
         !state.players[humanSeat]!.health.some(Boolean) && (
           <output aria-label="Elimination result" aria-live="polite">
-            Fortress lost. Back to title or retry.
+            Level failed. Back to title or retry.
           </output>
         )}
       <output aria-label="Progress update" aria-live="polite">
@@ -138,7 +146,12 @@ export function AccessibleStatus({
           {(ball.spin ?? 0).toFixed(3)}
         </output>
       ))}
-      <output aria-label="Supply containers">{state.supplies.length}</output>
+      <output aria-label="Supply containers">
+        {state.supplies.filter((drop) => !drop.kind).length}
+      </output>
+      <output aria-label="Power pickups in the arena">
+        {state.supplies.flatMap((drop) => (drop.kind ? [PICKUP_NAMES[drop.kind]] : [])).join(", ")}
+      </output>
       <output aria-label="Supply phase">
         {state.difficulty?.pickupCount === 0
           ? "unavailable"
@@ -146,7 +159,12 @@ export function AccessibleStatus({
             ? "supplying"
             : "final stretch"}
       </output>
-      <output aria-label="Balls in play">{state.balls.length}</output>
+      <output
+        aria-label="Balls in play"
+        data-scheduled={state.balls.filter((ball) => !ball.temporary).length}
+      >
+        {state.balls.length}
+      </output>
       <output aria-label="Music status">{snapshot.music.status}</output>
       <output aria-label="Music section">{snapshot.music.section}</output>
       <output aria-label="Music layers">{snapshot.music.layers}</output>

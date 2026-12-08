@@ -32,7 +32,10 @@ test("captured controls, focus pause, timed balls and restart work", async ({ pa
   expect(await page.getByLabel("Bat angle", { exact: true }).textContent()).toBe(angle);
   await page.keyboard.up("KeyD");
   await page.clock.runFor(15500);
-  await expect(page.getByLabel("Balls in play", { exact: true })).toHaveText("2");
+  await expect(page.getByLabel("Balls in play", { exact: true })).toHaveAttribute(
+    "data-scheduled",
+    "2",
+  );
   await pause(page);
   await expect(page.getByRole("button", { name: "Restart", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Restart", exact: true }).click();
@@ -56,17 +59,25 @@ test("a complete seeded round reaches results and rematches without state edits"
   await play(page);
   await finishIntroduction(page);
   await page.clock.runFor(33000);
-  await expect(page.getByLabel("Balls in play", { exact: true })).toHaveText("6");
+  await expect(page.getByLabel("Balls in play", { exact: true })).toHaveAttribute(
+    "data-scheduled",
+    "6",
+  );
   await page.screenshot({ path: testInfo.outputPath("perspective-six-balls.png") });
   const rematch = page.getByRole("button", {
     name: /^(Next level|Retry|Play again)$/,
     exact: true,
   });
-  for (let elapsed = 33; elapsed < 240 && !(await rematch.isVisible()); elapsed += 15)
+  const phase = page.getByLabel("Round phase", { exact: true });
+  for (
+    let elapsed = 33;
+    elapsed < 240 && ((await phase.textContent()) !== "finished" || !(await rematch.isVisible()));
+    elapsed += 15
+  )
     await page.clock.runFor(15000);
   await expect(rematch).toBeVisible();
   await expect(page.locator(".menu-panel")).toHaveCount(0);
-  await expect(page.getByLabel("Round phase", { exact: true })).toHaveText("finished");
+  await expect(phase).toHaveText("finished");
   await expect.poll(() => page.evaluate(() => document.pointerLockElement === null)).toBe(true);
   await rematch.click();
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeHidden();

@@ -11,6 +11,7 @@ import {
 } from "./frame-diagnostics";
 import { createDebugLevels, debugLevelStep } from "./debug-levels";
 import { levelBriefingTiming } from "./briefing-timing";
+import { levelStartCue } from "./level-start-cue";
 import { levelDifficulty } from "../simulation/difficulty";
 import { roundSeed } from "./round-seed";
 import {
@@ -381,9 +382,12 @@ export function createSession(
     const result = started ? resultFor(state) : null;
     if (result && !debug.active) onComplete(result);
     const observed = observer.observe(events, state.balls);
+    const startCue =
+      started && !paused ? levelStartCue(state.phase, state.countdown, state.elapsed) : null;
     music.observe(
       { elapsed: state.elapsed, balls: state.balls.length, alive: state.players.map(alive) },
       observed,
+      startCue,
     );
     music.setPlaying(started && !paused && state.phase !== "finished");
     if (started && state.phase === "finished" && !paused) endingTime += delta;
@@ -463,9 +467,6 @@ export function createSession(
       titleDemo: !started,
       ballOwners: started ? observer.owners() : titleDemo.owners(),
       menu: {
-        ...(started && !paused && !menuSuppressed && state.phase === "playing" && !alive(human)
-          ? { spectator: { level: continuationLevel, demotion } }
-          : {}),
         touch: touchMode,
         debug: debug.active,
         settings: {
@@ -491,7 +492,9 @@ export function createSession(
                 : "defeat"
               : state.phase === "countdown"
                 ? "level"
-                : "hidden",
+                : alive(human)
+                  ? "hidden"
+                  : "spectating",
         level,
         bestLevel,
         replayTokens: debug.active ? undefined : replayTokens,

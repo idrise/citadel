@@ -123,6 +123,7 @@ for (const touch of [false, true])
       await expect(page.getByLabel("Progress update", { exact: true })).toContainText(
         `Demoted to level ${level - 1}`,
       );
+      await expect(page.getByLabel("Round level", { exact: true })).toHaveText(String(level));
       await expect(page.getByLabel("Replay tokens", { exact: true })).toHaveText("3");
       if (!touch) {
         await expect(page.getByLabel("Round phase", { exact: true })).toHaveText("playing");
@@ -136,6 +137,11 @@ for (const touch of [false, true])
         .click();
       await expect(page.getByLabel("Round level", { exact: true })).toHaveText(String(level - 1));
       await expect(page.getByLabel("Replay tokens", { exact: true })).toHaveText("3");
+      await expect(page.getByLabel("Level introduction", { exact: true })).toHaveText(
+        `Level ${level - 1}`,
+      );
+      await page.clock.runFor(450);
+      await page.screenshot({ path: info.outputPath("demoted-briefing.png") });
       await page.reload();
       await expect(page.getByLabel("Round level", { exact: true })).toHaveText(String(level - 1));
       await expect(page.getByLabel("Replay tokens", { exact: true })).toHaveText("3");

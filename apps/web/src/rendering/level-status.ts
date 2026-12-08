@@ -1,10 +1,13 @@
-import { Box3, Group, Mesh, ShaderMaterial, Vector3, type PerspectiveCamera } from "three";
-import { createNeonLettering } from "./neon-lettering";
+import { Box3, Group, Vector3, type PerspectiveCamera } from "three";
+import { createTexturedLettering } from "./textured-lettering";
 import { disposeScene } from "./dispose-scene";
 import type { SceneMenuState } from "./scene-menu";
 
 /** Quiet persistent challenge status; rebuild lettering only when its content changes. */
-export function createLevelStatus(camera: PerspectiveCamera) {
+export function createLevelStatus(
+  camera: PerspectiveCamera,
+  createLabel = createTexturedLettering(),
+) {
   const root = new Group();
   root.name = "level-status";
   camera.add(root);
@@ -24,31 +27,22 @@ export function createLevelStatus(camera: PerspectiveCamera) {
           root.remove(child);
           disposeScene(child);
         }
-        root.add(createNeonLettering(text, 13, 0x9ceaff));
+        root.add(createLabel(text, 13, 0x9ceaff, 0.65));
         if (best) {
-          const peak = createNeonLettering(best, 12, 0xffcf79);
+          const peak = createLabel(best, 12, 0xffcf79, 0.65);
           peak.position.y = -20;
           root.add(peak);
         }
         if (tokens) {
-          const replays = createNeonLettering(
+          const replays = createLabel(
             tokens,
             14,
             state.replayTokens === 0 ? 0xff8d71 : 0xffcf79,
+            0.65,
           );
           replays.position.y = best ? -42 : -20;
           root.add(replays);
         }
-        root.traverse((node) => {
-          if (
-            node instanceof Mesh &&
-            node.material instanceof ShaderMaterial &&
-            node.material.name === "NeonFeatureEdges"
-          ) {
-            node.material.uniforms.strokeWidth!.value = 0.7;
-            node.material.uniforms.neonColour!.value.multiplyScalar(0.65);
-          }
-        });
         root.position.set(0, 0, 0);
         root.scale.setScalar(1);
         const bounds = new Box3().setFromObject(root);

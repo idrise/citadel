@@ -1,4 +1,12 @@
-import { Group, Mesh, MeshStandardMaterial, PerspectiveCamera, ShaderMaterial } from "three";
+import {
+  Box3,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  ShaderMaterial,
+  Vector3,
+} from "three";
 import { expect, it } from "vite-plus/test";
 import { createNeonLettering } from "./neon-lettering";
 import { createSceneMenu } from "./scene-menu";
@@ -167,77 +175,120 @@ it("gives phone title and result controls finger-sized targets in portrait and l
   disposeScene(camera);
 });
 
-it("offers the appropriate direct continuation after a brief result beat", () => {
+it("offers victory continuation after the result beat and Retry immediately on loss", () => {
   const camera = new PerspectiveCamera(44, 1, 0.1, 180),
     menu = createSceneMenu(camera);
-  for (const [mode, level, label] of [
-    ["victory", 1, "Next level"],
-    ["defeat", 45, "Retry"],
-    ["victory", 100, "Play again"],
+  for (const [level, label] of [
+    [1, "Next level"],
+    [100, "Play again"],
   ] as const) {
-    const state = { mode, level, count: 4, elapsed: 0.89, reduced: false };
+    const state = { mode: "victory" as const, level, count: 4, elapsed: 0.89, reduced: false };
     expect(menu.update(state, 1280, 900)).toEqual([]);
     expect(
       menu.update({ ...state, elapsed: 0.9 }, 1280, 900).find((c) => c.action === "rematch")?.label,
     ).toBe(label);
   }
+  expect(
+    menu
+      .update({ mode: "defeat", level: 45, count: 4, elapsed: 0, reduced: false }, 1280, 900)
+      .find((c) => c.action === "retry")?.label,
+  ).toBe("Retry");
   disposeScene(camera);
 });
 
-it("replaces ROUND OVER with DEMOTED in the same foreground result heading", () => {
-  const overlay = createMenuOverlay();
+it("fits result button labels proportionally inside their original hit targets", () => {
+  const camera = new PerspectiveCamera(44, 1, 0.1, 200);
+  const menu = createSceneMenu(camera);
   for (const [width, height] of [
     [1280, 900],
     [390, 844],
     [844, 390],
-  ])
-    for (const reduced of [false, true]) {
-      const state = { mode: "defeat" as const, level: 2, count: 6, elapsed: 5, reduced };
-      const normalControls = overlay.update(state, 0, width!, height!);
-      const normal = overlay.scene.getObjectByName("neon-text:ROUND OVER")!;
-      const demoted = overlay.scene.getObjectByName("neon-text:DEMOTED")!;
-      expect(normal.visible).toBe(true);
-      expect(demoted.visible).toBe(false);
-      const controls = overlay.update(
-        { ...state, demotion: { from: 2, to: 1, count: 6 } },
-        0,
-        width!,
-        height!,
+  ] as const) {
+    for (const [mode, level] of [
+      ["victory", 1],
+      ["victory", 100],
+      ["defeat", 4],
+      ["spectating", 4],
+    ] as const) {
+      const targets = menu.update(
+        { mode, level, count: 4, elapsed: 5, reduced: false },
+        width,
+        height,
       );
-      expect(controls).toEqual(normalControls);
-      expect(overlay.backgroundGain).toBe(MENU_BACKGROUND_GAIN);
-      expect(normal.visible).toBe(false);
-      expect(demoted.visible).toBe(true);
-      expect(demoted.parent).toBe(normal.parent);
-      expect(demoted.position).toEqual(normal.position);
-      expect(overlay.scene.getObjectByName("neon-text:DEMOTED TO LEVEL 01")!.visible).toBe(true);
+      const sizes = new Map<string, number>();
+      for (const target of targets) {
+        const button = camera.getObjectByName(`scene-control:${target.action}`)!;
+        const text = button.children.find((item) => item.name.startsWith("neon-text:"))!;
+        const scale = text.getWorldScale(new Vector3());
+        const bounds = new Box3().setFromObject(text);
+        const size = bounds.getSize(new Vector3());
+        const a = bounds.min.clone().project(camera);
+        const b = bounds.max.clone().project(camera);
+        expect(scale.x).toBeCloseTo(scale.y);
+        expect((b.x - a.x) * width * 0.5).toBeLessThan(target.width * 0.86);
+        expect((b.y - a.y) * height * 0.5).toBeLessThan(target.height * 0.52);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        sizes.set(target.action, size.y);
+      }
+      if (mode !== "victory") expect(sizes.get("back")).toBeCloseTo(sizes.get("options")!);
     }
+  }
+  disposeScene(camera);
+});
+
+it("keeps demotion text off the controls overlay", () => {
+  const overlay = createMenuOverlay();
+  const state = { mode: "defeat" as const, level: 2, count: 6, elapsed: 5, reduced: false };
+  const normal = overlay.update(state, 0, 390, 844);
+  expect(overlay.scene.getObjectByName("neon-text:DEMOTED TO LEVEL 01")).toBeUndefined();
+  expect(overlay.update({ ...state, demotion: { from: 2, to: 1, count: 6 } }, 0, 390, 844)).toEqual(
+    normal,
+  );
+  expect(overlay.scene.getObjectByName("neon-text:DEMOTED TO LEVEL 01")).toBeUndefined();
   overlay.dispose();
 });
 
-it("shows the demotion heading immediately while bots finish and retains only early Back/Retry controls", () => {
-  const overlay = createMenuOverlay();
-  const state = {
-    mode: "hidden" as const,
-    count: 6,
-    elapsed: 0,
-    reduced: false,
-    demotion: { from: 3, to: 2, count: 6 as const },
-    spectator: { level: 2, demotion: { from: 3, to: 2, count: 6 as const } },
-  };
-  const controls = overlay.update(state, 0, 390, 844);
-  expect(controls.map((c) => c.action)).toEqual(["back", "retry"]);
-  expect(overlay.backgroundGain).toBe(1);
-  const heading = overlay.scene.getObjectByName("neon-text:DEMOTED")!;
-  expect(heading.visible).toBe(true);
-  expect(heading.parent!.parent!.visible).toBe(true);
-  overlay.update({ ...state, mode: "defeat", elapsed: 5 }, 0, 390, 844);
-  expect(heading.visible).toBe(true);
-  overlay.update({ mode: "defeat", count: 6, elapsed: 5, reduced: false }, 0, 390, 844);
-  expect(heading.visible).toBe(false);
-  expect(overlay.scene.getObjectByName("neon-text:ROUND OVER")!.visible).toBe(true);
-  overlay.dispose();
-});
+it.each([false, true])(
+  "keeps the same centred Retry and secondary controls through elimination and defeat (demoted %s)",
+  (demoted) => {
+    const overlay = createMenuOverlay();
+    const state = {
+      mode: "spectating" as const,
+      count: 6,
+      elapsed: 0,
+      reduced: false,
+      ...(demoted ? { demotion: { from: 3, to: 2, count: 6 as const } } : {}),
+    };
+    for (const [width, height] of [
+      [1280, 900],
+      [390, 844],
+      [844, 390],
+      [667, 320],
+    ] as const) {
+      const early = overlay.update(state, 2, width, height);
+      expect(early.map((control) => control.label)).toEqual(["Retry", "Back", "Settings"]);
+      expect(overlay.backgroundGain).toBe(1);
+      const retry = early[0]!;
+      expect(retry.left + retry.width / 2).toBeCloseTo(width / 2, 6);
+      expect(early[1]!.left + early[1]!.width).toBeLessThan(early[2]!.left);
+      for (const control of early) {
+        expect(control.width).toBeGreaterThanOrEqual(44);
+        expect(control.height).toBeGreaterThanOrEqual(44);
+        expect(control.top + control.height).toBeLessThanOrEqual(height - 12);
+      }
+      const button = overlay.scene.getObjectByName("scene-control:retry")!;
+      expect(button.getObjectByName("neon-text:RETRY")).toBeDefined();
+      expect(overlay.update({ ...state, mode: "defeat" }, 0, width, height)).toEqual(early);
+      expect(overlay.update({ ...state, mode: "defeat", elapsed: 5 }, 2, width, height)).toEqual(
+        early,
+      );
+      expect(overlay.scene.getObjectByName("scene-control:retry")).toBe(button);
+      expect(overlay.backgroundGain).toBe(MENU_BACKGROUND_GAIN);
+      expect(overlay.update({ ...state, mode: "hidden" }, 2, width, height)).toEqual([]);
+    }
+    overlay.dispose();
+  },
+);
 
 it("keeps title controls centred across tablet ratios and the compact-width boundary", () => {
   const camera = new PerspectiveCamera(44, 1, 0.1, 200),

@@ -1,8 +1,11 @@
 import { Box3, Vector3, type PerspectiveCamera } from "three";
-import { createNeonLettering } from "./neon-lettering";
+import { createTexturedLettering } from "./textured-lettering";
 /** Camera-mounted debug status is independent of arena/camera movement. */
-export function createDebugLabel(camera: PerspectiveCamera) {
-  const root = createNeonLettering("DEBUG - PROGRESS NOT SAVED", 0.3, 0xffab83);
+export function createDebugLabel(
+  camera: PerspectiveCamera,
+  createLabel = createTexturedLettering(),
+) {
+  const root = createLabel("DEBUG - PROGRESS NOT SAVED", 0.3, 0xffab83);
   root.name = "debug-level-status";
   camera.add(root);
   root.visible = false;

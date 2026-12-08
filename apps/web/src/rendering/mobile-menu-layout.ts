@@ -1,9 +1,11 @@
 /** One centred bottom stack, independent of width, orientation, touch mode or arena camera. */
-export function mobileMenuLayout(width: number, height: number, result: boolean) {
+export function mobileMenuLayout(width: number, height: number, result: boolean, loss = false) {
   const density = Math.max(0.92, Math.min(1, height / 600));
   const bottom = height - 18;
   const row = bottom - 152 * density;
   const labelY = row - 43 * density;
+  const primary = { x: 0, y: bottom - 87 * density, width: 210, height: 54 * density };
+  const secondary = { y: bottom - 24 * density, height: 48 * density };
   return {
     title: {
       x: 0,
@@ -13,14 +15,11 @@ export function mobileMenuLayout(width: number, height: number, result: boolean)
     label: { x: 0, y: labelY },
     count: { x: 0, y: row },
     controls: {
-      start: { x: 0, y: bottom - 87 * density, width: 210, height: 54 * density },
-      rematch: { x: 0, y: bottom - 87 * density, width: 210, height: 54 * density },
-      options: {
-        x: 0,
-        y: bottom - 24 * density,
-        width: 180,
-        height: 48 * density,
-      },
+      start: primary,
+      rematch: primary,
+      retry: primary,
+      back: { ...secondary, x: -62, width: 112 },
+      options: { ...secondary, x: loss ? 62 : 0, width: loss ? 112 : 180 },
     },
   };
 }

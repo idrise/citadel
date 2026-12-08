@@ -32,6 +32,9 @@ import type { SceneAction } from "./scene-menu";
 import { createMenuOverlay } from "./menu-overlay";
 import { createSceneControls } from "../input/scene-controls";
 import { createVictoryFireworks } from "./victory-fireworks";
+import { createRewardFeedback } from "./reward-feedback";
+import { createResultText } from "./result-text";
+import { createTexturedLettering } from "./textured-lettering";
 import { SEATS } from "./palette";
 
 /** Explicit benchmark overrides; never read from or written to player preferences. */
@@ -72,10 +75,11 @@ export function createViewport(
   canvas.setAttribute("role", "application");
   const scene = new Scene();
   scene.background = new Color(0x080f1c);
-  const arena = createArenaView(humanSeat, initial, mobile);
+  const createLabel = createTexturedLettering(renderer);
+  const arena = createArenaView(humanSeat, initial, mobile, createLabel);
   const worldGrid = createWorldGrid();
   scene.add(arena.root, worldGrid);
-  const menu = createMenuOverlay();
+  const menu = createMenuOverlay(createLabel);
   const fireworks = createVictoryFireworks(scene);
   const controls = createSceneControls(container, onSceneAction, (action) => menu.hover(action));
   const settingsControls = createSettingsControls(
@@ -84,6 +88,8 @@ export function createViewport(
     (key, value) => settingsCallbacks?.change(key, value),
   );
   const disposeLighting = lightArena(scene, createArena(MAX_PLAYERS));
+  const rewards = createRewardFeedback(renderer, scene);
+  const resultText = createResultText(renderer, menu.scene, menu.camera);
   const disposeEnvironment = createNeonEnvironment(renderer, scene, initial);
   const environmentTexture = scene.environment;
   let profile = effectsProfile();
@@ -92,7 +98,7 @@ export function createViewport(
   const title = createTitleTransition();
   let lastPresentation: TitleFrame | undefined;
   let titleMoving = false;
-  let lastCelebrationEvent = -1;
+  let lastFeedbackEvent = -1;
   let aspect = 1;
   const bounds = new Box3().setFromObject(arena.root);
   // Explicit framing points include the structural foot; transient effects do not widen the fit.
@@ -165,7 +171,8 @@ export function createViewport(
       if (lastPresentation) title.capture(arena.captureTransition(lastPresentation));
       title.begin(state, seat, animate, starting);
       if (!animate) fireworks.reset();
-      lastCelebrationEvent = -1;
+      rewards.reset();
+      lastFeedbackEvent = -1;
       arena.reset(animate);
     },
     pointFromClient(x: number, y: number) {
@@ -296,12 +303,14 @@ export function createViewport(
       }
       fitArenaCamera(camera, bounds, aspect, framingPoints, FOREGROUND_PADDING);
       arena.placeTitle(camera, container.clientWidth, container.clientHeight);
+      rewards.showRoundCue(state, menuState, camera, container.clientWidth, container.clientHeight);
       for (const event of state.events) {
-        if (event.id <= lastCelebrationEvent) continue;
-        lastCelebrationEvent = event.id;
+        if (event.id <= lastFeedbackEvent) continue;
+        lastFeedbackEvent = event.id;
         if (creditedPlayerKill(event, options.humanSeat))
           fireworks.celebrate(event.position, SEATS[options.humanSeat]!.colour);
       }
+      rewards.update(dt, options.reducedEffects);
       fireworks.update(
         dt,
         state.phase === "finished" && state.winner === options.humanSeat,
@@ -313,6 +322,7 @@ export function createViewport(
         menu.update(menuState, dt, container.clientWidth, container.clientHeight),
         state.players.length,
       );
+      resultText.update(menuState, dt, container.clientWidth, container.clientHeight);
       settingsControls.update(menu.settingsTargets, menuState.settings?.open ?? false);
       const pulse = options.musicPulse ?? 0;
       advanceGridDye(worldGrid, dt, options.reducedEffects || Boolean(menuState.settings?.open));
@@ -334,6 +344,8 @@ export function createViewport(
       settingsControls.dispose();
       gpu.dispose();
       bloom.dispose();
+      rewards.dispose();
+      resultText.dispose();
       menu.dispose();
       arena.dispose();
       disposeLighting();

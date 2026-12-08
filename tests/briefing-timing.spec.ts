@@ -54,7 +54,10 @@ for (const touch of [false, true]) {
       await expect(page.getByLabel("Loss consequence", { exact: true })).toHaveText(
         touch ? "LOSS DROPS TO LEVEL 07" : "LOSS RETRIES LEVEL 08",
       );
-      await page.clock.runFor(1800);
+      const cue = page.getByLabel("Level start countdown", { exact: true });
+      await expect(cue).toHaveText("");
+      await page.clock.runFor(touch ? 980 : 1980);
+      await expect(cue).toHaveText("3");
       await expect(page.getByLabel("Round phase", { exact: true })).toHaveText("countdown");
       await expect(page.getByLabel("Ball 0 phase", { exact: true })).toHaveText("ready");
       await expect(page.locator(".diagnostics")).toContainText("0.0s");
@@ -68,13 +71,19 @@ for (const touch of [false, true]) {
         remaining!,
       );
       await page.getByRole("button", { name: "Resume", exact: true }).click();
-      await page.clock.runFor(Math.floor(Number(remaining) * 1000) - 550);
+      await page.clock.runFor(1000);
+      await expect(cue).toHaveText("2");
+      await page.clock.runFor(1000);
+      await expect(cue).toHaveText("1");
       await expect(page.getByLabel("Round phase", { exact: true })).toHaveText("countdown");
       await expect(page.getByLabel("Ball 0 phase", { exact: true })).toHaveText("ready");
       await page.screenshot({ path: testInfo.outputPath("late-reading-hold.png") });
       await finishIntroduction(page);
+      await expect(cue).toHaveText("GO!");
       await expect(page.getByLabel("Level introduction", { exact: true })).toHaveCount(0);
       await expect(page.getByLabel("Round ball limit", { exact: true })).toHaveText("2");
+      await page.clock.runFor(1400);
+      await expect(cue).toHaveText("");
     });
   });
 }

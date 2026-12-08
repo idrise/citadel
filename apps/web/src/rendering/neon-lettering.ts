@@ -94,6 +94,10 @@ const GLYPHS: Record<string, number[][]> = {
   ],
   "-": [[0.1, 0.7, 0.9, 0.7]],
   ".": [[0.4, 0.08, 0.6, 0.08]],
+  "!": [
+    [0.5, 0.38, 0.5, 1.4],
+    [0.43, 0.08, 0.57, 0.08],
+  ],
 };
 
 /** Offset an authored centreline into a thick polygon, with bounded miter joins. */
@@ -132,7 +136,12 @@ function stroke(points: number[], x: number): Shape {
 }
 
 /** Solid, bevelled, low-polygon lettering using the same neon crease shader as the walls. */
-export function createNeonLettering(text: string, height = 1, colour = 0x88e9ff) {
+export function createNeonLettering(
+  text: string,
+  height = 1,
+  colour = 0x88e9ff,
+  pixelRatio?: number,
+) {
   const shapes: Shape[] = [];
   const scale = height / 1.56,
     advance = 1.38;
@@ -170,6 +179,7 @@ export function createNeonLettering(text: string, height = 1, colour = 0x88e9ff)
     createFeatureEdges(geometry, colour, {
       width: Math.min(3.3, Math.max(0.8, height * 2.8)),
       power: height < 0.6 ? 1.15 : 1.6,
+      ...(pixelRatio === undefined ? {} : { pixelRatio }),
     }),
   );
   const root = new Group();

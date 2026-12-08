@@ -4,6 +4,7 @@ import { Box3, Group, Mesh, ShaderMaterial, type Object3D, Vector3 } from "three
 import { fortress, type ArenaGeometry } from "../simulation/arena";
 import type { Demotion } from "../session/progression";
 import { createNeonLettering } from "./neon-lettering";
+import { createTexturedLettering } from "./textured-lettering";
 import { disposeScene } from "./dispose-scene";
 
 const smooth = (t: number) => {
@@ -22,7 +23,7 @@ export function levelIntroRise(countdown: number, reduced: boolean, duration = 1
 }
 
 /** Solid world-space lettering participates in the arena's existing planar reflections. */
-export function createLevelIntro(parent: Object3D) {
+export function createLevelIntro(parent: Object3D, createLabel = createTexturedLettering()) {
   const root = new Group();
   root.name = "level-introduction";
   parent.add(root);
@@ -61,7 +62,8 @@ export function createLevelIntro(parent: Object3D) {
         root.remove(body);
         disposeScene(body);
         body = new Group();
-        const text = createNeonLettering(
+        const lettering = value === "CITADEL" ? createNeonLettering : createLabel;
+        const text = lettering(
           typeof value === "string" ? value : `LEVEL ${String(value).padStart(2, "0")}`,
           1.4,
           typeof value === "string" ? 0x9ceaff : 0xffcf79,
@@ -86,13 +88,11 @@ export function createLevelIntro(parent: Object3D) {
                   return ["LEVEL 01", "IS THE FLOOR"].map((text) => ({ ...line, text }));
                 if (line.text === "ONE BALL - WIDE BAT")
                   return ["ONE BALL", "WIDE BAT"].map((text) => ({ ...line, text }));
-                if (line.text === "PICKUPS INTRODUCED")
-                  return ["PICKUPS", "INTRODUCED"].map((text) => ({ ...line, text }));
                 return [line];
               })
             : lines;
           fitted.forEach((line, index) => {
-            const caption = createNeonLettering(line.text, compact ? 0.72 : 0.6, line.colour);
+            const caption = createLabel(line.text, compact ? 0.72 : 0.6, line.colour);
             caption.position.y = -1.2 - index * (compact ? 0.94 : 0.82);
             body.add(caption);
           });
@@ -125,12 +125,14 @@ export function createLevelIntro(parent: Object3D) {
       root.scale.setScalar(size);
       root.rotation.set(tilt, yaw, 0, "YXZ");
       const height = (bodyHeight * Math.cos(tilt) + bodyDepth * Math.abs(Math.sin(tilt))) * size;
+      // The briefing stays in the world, above the centred countdown in the view.
+      const retreat = typeof value === "number" ? (compact ? 4.2 : 1.6) : 0;
       raisedY = height / 2 + 0.07;
       root.position.set(
-        0,
+        -Math.sin(yaw) * retreat,
         raisedY -
           (1 - (rise ?? levelIntroRise(countdown, reduced, introDuration))) * (height + 0.18),
-        0,
+        -Math.cos(yaw) * retreat,
       );
       root.updateMatrixWorld(true);
     },

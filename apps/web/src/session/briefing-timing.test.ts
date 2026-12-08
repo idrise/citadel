@@ -20,7 +20,7 @@ it("allows three words per second plus notice time, with animations outside the 
   expect(levelBriefingTiming(1).duration).toBe(5.25);
 });
 it("counts demotion notices, includes skipped unlocks and avoids re-reading upgrades on a retry", () => {
-  expect(levelBriefingTiming(7, 7, 8, 8).words).toBe(levelBriefingTiming(7, 7, 8).words + 3);
+  expect(levelBriefingTiming(7, 7, 8, 8).words).toBe(levelBriefingTiming(7, 7, 8).words + 1);
   expect(levelBriefingTiming(9, 9, 7).words).toBeGreaterThan(levelBriefingTiming(9, 9, 9).words);
   expect(levelBriefingTiming(100, 99, 99).words).toBe(11);
 });

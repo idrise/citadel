@@ -1,15 +1,14 @@
 import { createViewport } from "../apps/web/src/rendering/viewport";
 import { createMatch } from "../apps/web/src/simulation/match";
-import { createPieceBodies } from "../apps/web/src/simulation/health";
-import { fitDefenceLimits } from "../apps/web/src/simulation/defence-limits";
 import { fortress, type PlayerCount } from "../apps/web/src/simulation/arena";
 import { levelDifficulty } from "../apps/web/src/simulation/difficulty";
+import type { SceneMenuState } from "../apps/web/src/rendering/scene-menu";
 
-/** Explicit presentation fixture: previous/current bat poses or scene-only spectator controls. */
+/** Authored wall reach and spectator poses. */
 export function renderRetryGapReview(
   container: HTMLElement,
   count: PlayerCount,
-  mode: "previous" | "gap" | "spectator",
+  mode: "gap" | "spectator",
   width = 1280,
   height = 900,
 ) {
@@ -17,21 +16,6 @@ export function renderRetryGapReview(
   const state = createMatch(8, count, 3, 8, levelDifficulty(1));
   state.phase = "playing";
   state.balls = [];
-  if (mode === "previous" && count === 3) {
-    state.arena = fitDefenceLimits({
-      ...state.arena,
-      fortresses: state.arena.fortresses.map((home, index) => ({
-        ...home,
-        anchor: {
-          x: (state.arena.vertices[index]!.x * 11.8) / 13,
-          y: (state.arena.vertices[index]!.y * 11.8) / 13,
-        },
-      })),
-    });
-    state.players.forEach((p) => {
-      p.pieces = createPieceBodies(p.id, state.arena, 3);
-    });
-  }
   state.players.forEach((p) => {
     const home = fortress(p.id, state.arena);
     p.angle = home.direction + home.angleLimits![1];
@@ -39,27 +23,27 @@ export function renderRetryGapReview(
   const spectator = mode === "spectator";
   if (spectator) state.players[0]!.health.fill(false);
   const view = createViewport(container, 0, state.arena);
-  view.render(state, 0, {
-    humanSeat: 0,
-    preview: false,
-    slowdown: false,
-    reducedEffects: false,
-    quality: "high",
-    menu: {
-      mode: "hidden",
-      count,
-      elapsed: 0,
-      reduced: false,
-      ...(spectator ? { spectator: { level: 5 } } : {}),
-    },
-  });
+  function draw(mode: SceneMenuState["mode"], elapsed = 0, dt = 0) {
+    view.render(state, dt, {
+      humanSeat: 0,
+      preview: false,
+      slowdown: false,
+      reducedEffects: false,
+      quality: "high",
+      menu: { mode, count, level: 5, bestLevel: 5, elapsed, reduced: false },
+    });
+  }
+  draw(spectator ? "spectating" : "hidden");
   return {
+    settle(elapsed: number, dt = 0) {
+      state.phase = "finished";
+      state.winner = 1;
+      draw("defeat", elapsed, dt);
+    },
     summary: () => ({
       count,
       mode,
-      inset:
-        13 - Math.hypot(state.arena.fortresses[0]!.anchor.x, state.arena.fortresses[0]!.anchor.y),
-      gap: 0.015,
+      board: state.arena.count,
     }),
     dispose: () => view.dispose(),
   };

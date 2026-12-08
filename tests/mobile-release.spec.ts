@@ -5,6 +5,7 @@ import {
   finishIntroduction,
   choosePlayers,
   openSettings,
+  saveLevel,
 } from "./helpers";
 
 test.use({
@@ -52,6 +53,7 @@ test("phone menus stay readable, finger-sized and reachable through rotation", a
   await expect(page.getByRole("button", { name: "Hide controls (H)" })).toBeHidden();
 });
 
+const rematchSeeds: Partial<Record<number, number>> = { 4: 4, 5: 6 };
 for (const count of [2, 3, 4, 5, 6]) {
   test(`mobile ${count}-seat match completes and rematches after rotation and interruption`, async ({
     page,
@@ -60,7 +62,11 @@ for (const count of [2, 3, 4, 5, 6]) {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.clock.install();
-    await page.goto("./");
+    // The rematch flow needs a bounded round. Exercise five seats with the normal multiball ramp.
+    if (count === 5) await saveLevel(page, 40, count);
+    // Fix both the serve and pickup sequence so the rematch path is reproducible.
+    const seed = rematchSeeds[count] ?? 2026;
+    await page.goto(`./?seed=${seed}`);
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60000));
     await choosePlayers(page, count);
     await openSettings(page);
@@ -110,18 +116,20 @@ for (const count of [2, 3, 4, 5, 6]) {
     await expect(page.getByRole("heading", { name: "Paused", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Resume", exact: true }).tap();
     await page.setViewportSize({ width: 390, height: 844 });
+    const phase = page.getByLabel("Round phase", { exact: true });
+    const rematch = page.getByRole("button", {
+      name: /^(Next level|Retry|Play again)$/,
+      exact: true,
+    });
     for (
       let elapsed = 0;
-      elapsed < 240 &&
-      !(await page
-        .getByRole("button", { name: /^(Next level|Retry|Play again)$/, exact: true })
-        .isVisible());
+      elapsed < 240 && ((await phase.textContent()) !== "finished" || !(await rematch.isVisible()));
       elapsed += 10
     )
       await page.clock.runFor(10000);
-    await expect(page.getByLabel("Round phase", { exact: true })).toHaveText("finished");
+    await expect(phase).toHaveText("finished");
     await page.screenshot({ path: testInfo.outputPath(`result-${count}.png`) });
-    await page.getByRole("button", { name: /^(Next level|Retry|Play again)$/, exact: true }).tap();
+    await rematch.tap();
     await expect(page.getByRole("button", { name: "Start", exact: true })).toBeHidden();
     await expect(page.getByLabel("Round phase", { exact: true })).toHaveText("countdown");
     await expect(page.getByLabel("Player count", { exact: true })).toHaveText(String(count));
