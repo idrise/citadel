@@ -111,6 +111,8 @@ export interface GameEvent {
   ballId?: number;
   otherBallId?: number;
   power?: PowerPickup;
+  /** Capsule the incoming shot would have destroyed if the local bat had stayed put. */
+  savedPiece?: number;
   /** Optional read-only observer credit; never determines damage or revenge serves. */
   attackerSeat?: number | null;
   radius?: number;

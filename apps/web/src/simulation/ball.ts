@@ -60,6 +60,7 @@ export function resolveBallImpact(
   elapsed: number,
   previousPieces: Vec2[][],
   stopAtFirstImpact = false,
+  savedPiece?: number,
 ) {
   const { ball, struckPaddles, passedSupplies } = flight;
   const incoming = { ...ball.velocity };
@@ -146,6 +147,7 @@ export function resolveBallImpact(
     state.stats.paddleHits++;
     emit(state, "paddle", ball.position, hit.seat, null, {
       ballId: ball.id,
+      ...(savedPiece === undefined ? {} : { savedPiece }),
       impact: {
         time: elapsed,
         normal: { ...hit.normal },

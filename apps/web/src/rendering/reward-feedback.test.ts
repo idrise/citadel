@@ -1,6 +1,11 @@
 import { PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from "three";
 import { expect, it, vi } from "vite-plus/test";
+import { createRoundObserver } from "../session/round-observer";
+import { ARENA, fortress, railPosition } from "../simulation/arena";
+import { createMatch } from "../simulation/match";
+import type { GameEvent } from "../simulation/types";
 import { createRewardFeedback } from "./reward-feedback";
+import { SEATS } from "./palette";
 import { createTextPixelBursts } from "./text-pixel-bursts";
 
 const bursts = vi.hoisted(() => ({
@@ -8,6 +13,7 @@ const bursts = vi.hoisted(() => ({
   reset: vi.fn(),
   update: vi.fn(),
   dispose: vi.fn(),
+  emit: vi.fn(),
   spriteWidth: vi.fn(() => 111),
 }));
 vi.mock("./text-pixel-bursts", async (importOriginal) => ({
@@ -20,6 +26,9 @@ it("preloads all four opening sprites and centres the cue through a lens shift",
   const scene = new Scene();
   const rewards = createRewardFeedback(renderer, scene);
   expect(createTextPixelBursts).toHaveBeenCalledWith(renderer, scene, [
+    "SAVE!",
+    "NICE!",
+    "+1",
     "3",
     "2",
     "1",
@@ -96,3 +105,106 @@ it("renders the victory sprite only on a win before the stationary result", () =
     expect(bursts.showTimed).toHaveBeenLastCalledWith(null);
   }
 });
+
+it("keeps the save's clearance with the live bat after the deflection", () => {
+  const rewards = createRewardFeedback({} as WebGLRenderer, new Scene());
+  const state = createMatch(12, 4);
+  const player = state.players[0]!;
+  const home = fortress(player.id, state.arena);
+  rewards.impact(
+    {
+      id: 0,
+      tick: 1,
+      type: "paddle",
+      seat: player.id,
+      piece: null,
+      position: home.anchor,
+      savedPiece: 0,
+    },
+    player.id,
+    state,
+    false,
+  );
+  const reward = bursts.emit.mock.lastCall!;
+  expect(reward[0]).toBe("SAVE!");
+  const { clearance, opacity } = reward[4];
+  expect(opacity).toBeLessThan(1);
+
+  rewards.update(0.3, false, state, player.id);
+  const sharedCentre = clearance.centre as Vector3;
+  const original = sharedCentre.clone();
+  const distance = Math.hypot(original.x - home.anchor.x, original.z - home.anchor.y);
+  expect(clearance.radii.x).toBeGreaterThan(0);
+  player.angle += 0.3;
+  rewards.update(0.1, false, state, player.id);
+  expect(sharedCentre.distanceTo(original)).toBeGreaterThan(1);
+  expect(sharedCentre.x).toBeCloseTo(home.anchor.x + Math.cos(player.angle) * distance);
+  expect(sharedCentre.z).toBeCloseTo(home.anchor.y + Math.sin(player.angle) * distance);
+
+  player.health.fill(false);
+  rewards.update(0.1, false, state, player.id);
+  expect(clearance.radii.toArray()).toEqual([0, 0]);
+});
+
+it.each([false, true])(
+  "uses the SAVE! treatment for player-credited rival capsule losses (reduced effects %s)",
+  (reduced) => {
+    const rewards = createRewardFeedback({} as WebGLRenderer, new Scene());
+    const human = 2;
+    const state = createMatch();
+    const { arena } = state;
+    const direction = fortress(human, arena).direction;
+    const angle = direction + 0.1;
+    state.players[human]!.angle = angle;
+    const observer = createRoundObserver(4);
+    const base = { tick: 1, piece: null, position: { x: 2, y: 5 }, ballId: 0 };
+    const events: GameEvent[] = [
+      { ...base, id: 0, type: "paddle", seat: human },
+      { ...base, id: 1, type: "wall", seat: -1 },
+      { ...base, id: 2, type: "shield", seat: 1, piece: 0 },
+      { ...base, id: 3, type: "damage", seat: 1, piece: 0 },
+      { ...base, id: 4, type: "elimination", seat: 1 },
+      { ...base, id: 5, type: "damage", seat: human, piece: 0 },
+      { ...base, id: 6, type: "paddle", seat: 3 },
+      { ...base, id: 7, type: "damage", seat: 0, piece: 0 },
+      { ...base, id: 8, type: "damage", seat: 0, piece: 1, ballId: 1 },
+    ];
+    bursts.emit.mockClear();
+    for (const event of observer.observe(events)) rewards.impact(event, human, state, reduced);
+    const contact = railPosition(
+      human,
+      angle,
+      ARENA.railRadius + ARENA.paddleThickness / 2 + ARENA.ballRadius,
+      arena,
+    );
+    const saved = {
+      ...base,
+      id: 9,
+      type: "paddle" as const,
+      seat: human,
+      position: contact,
+      savedPiece: 0,
+    };
+    if (reduced) {
+      rewards.impact(saved, human, state, reduced);
+      expect(bursts.emit).not.toHaveBeenCalled();
+      return;
+    }
+    expect(bursts.emit).toHaveBeenCalledExactlyOnceWith(
+      "NICE!",
+      new Vector3(
+        contact.x + Math.cos(direction) * 1.1,
+        2.75,
+        contact.y + Math.sin(direction) * 1.1,
+      ),
+      SEATS[human]!.colour,
+      "rush",
+      expect.objectContaining({ opacity: 0.56, clearance: expect.any(Object) }),
+    );
+    const [, anchor, ...appearance] = bursts.emit.mock.lastCall!;
+    const expectedAnchor = (anchor as Vector3).clone();
+    rewards.impact(saved, human, state, reduced);
+    expect(bursts.emit).toHaveBeenLastCalledWith("SAVE!", expectedAnchor, ...appearance);
+    expect(bursts.emit.mock.lastCall![4]).toBe(appearance[2]);
+  },
+);

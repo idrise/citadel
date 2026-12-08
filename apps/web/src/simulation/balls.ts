@@ -1,6 +1,7 @@
 import { beginBallFlight, MAX_BALL_IMPACTS, resolveBallImpact, type BallFlight } from "./ball";
 import { findBallImpact, worldContactRank, type Impact } from "./world-contact";
 import { resolveBallContact, sweepBalls } from "./ball-contact";
+import { predictSavedPiece } from "./capsule-save";
 import type { Contact } from "./collision";
 import { emit } from "./serving";
 import { approachSlowdown } from "./slowdown";
@@ -91,6 +92,23 @@ export function advanceBalls(
     }
     const travel = Math.min(remaining, next?.time ?? remaining);
     const contact = next;
+    const savedPiece =
+      contact &&
+      !contact.other &&
+      contact.hit.type === "paddle" &&
+      contact.hit.seat === options.humanSeat
+        ? predictSavedPiece(state, contact.flight, contact.hit.seat, {
+            dt,
+            elapsed,
+            travel,
+            previousAngles,
+            previousPieces,
+            factor: velocities.get(contact.flight)!.factor,
+            others: live
+              .filter((other) => other !== contact.flight && other.impacts < MAX_BALL_IMPACTS)
+              .map((other) => ({ ball: other.ball, velocity: velocities.get(other)!.velocity })),
+          })
+        : undefined;
     for (const flight of live)
       flight.ball.position = add(
         flight.ball.position,
@@ -152,7 +170,17 @@ export function advanceBalls(
       }
     } else {
       flight.impacts++;
-      resolveBallImpact(state, flight, hit, previousAngles, dt, elapsed, previousPieces);
+      resolveBallImpact(
+        state,
+        flight,
+        hit,
+        previousAngles,
+        dt,
+        elapsed,
+        previousPieces,
+        false,
+        savedPiece,
+      );
     }
     if (elapsed < dt - 1e-7 && state.phase === "playing")
       for (const item of other ? [flight, other] : [flight])

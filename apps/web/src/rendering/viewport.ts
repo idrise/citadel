@@ -208,29 +208,42 @@ export function createViewport(
       lastPresentation = presentation;
       titleMoving = presentation.moving;
       const displayed = presentation.state;
-      arena.update(displayed, dt, {
-        ...options,
-        ...(diagnostic
-          ? {
-              floorReflection: diagnostic.floorReflection,
-              wallReflections: diagnostic.wallReflections,
-            }
-          : {}),
-        titleTilt: -0.95 * Math.max(0, Math.min(1, (1 - aspect) / 0.4)),
-        portrait: aspect < 0.85,
-        actorScales: presentation.scales,
-        ...(presentation.posts ? { posts: presentation.posts } : {}),
-        ...(presentation.marks ? { actorMarks: presentation.marks } : {}),
-        ...(presentation.pieceScales ? { actorPieceScales: presentation.pieceScales } : {}),
-        ...(presentation.protection ? { actorProtection: presentation.protection } : {}),
-        ...(presentation.railGain !== undefined ? { railGain: presentation.railGain } : {}),
-        ...(presentation.victoryFraming !== undefined
-          ? { victoryFraming: presentation.victoryFraming }
-          : {}),
-        ...(presentation.moving
-          ? { cameraAnchor: { x: Math.sin(presentation.yaw), y: Math.cos(presentation.yaw) } }
-          : {}),
-      });
+      arena.update(
+        displayed,
+        dt,
+        {
+          ...options,
+          ...(diagnostic
+            ? {
+                floorReflection: diagnostic.floorReflection,
+                wallReflections: diagnostic.wallReflections,
+              }
+            : {}),
+          titleTilt: -0.95 * Math.max(0, Math.min(1, (1 - aspect) / 0.4)),
+          portrait: aspect < 0.85,
+          actorScales: presentation.scales,
+          ...(presentation.posts ? { posts: presentation.posts } : {}),
+          ...(presentation.marks ? { actorMarks: presentation.marks } : {}),
+          ...(presentation.pieceScales ? { actorPieceScales: presentation.pieceScales } : {}),
+          ...(presentation.protection ? { actorProtection: presentation.protection } : {}),
+          ...(presentation.railGain !== undefined ? { railGain: presentation.railGain } : {}),
+          ...(presentation.victoryFraming !== undefined
+            ? { victoryFraming: presentation.victoryFraming }
+            : {}),
+          ...(presentation.moving
+            ? { cameraAnchor: { x: Math.sin(presentation.yaw), y: Math.cos(presentation.yaw) } }
+            : {}),
+        },
+        (seat, position) => {
+          rewards.supply(
+            position,
+            seat,
+            displayed.arena,
+            options.humanSeat,
+            options.reducedEffects,
+          );
+        },
+      );
       const displayArena = arena.displayArena;
       const litSeats = seatLights(displayed.players, options.humanSeat);
       for (const light of scene.children)
@@ -309,8 +322,10 @@ export function createViewport(
         lastFeedbackEvent = event.id;
         if (creditedPlayerKill(event, options.humanSeat))
           fireworks.celebrate(event.position, SEATS[options.humanSeat]!.colour);
+        if (!options.titleDemo)
+          rewards.impact(event, options.humanSeat, state, options.reducedEffects);
       }
-      rewards.update(dt, options.reducedEffects);
+      rewards.update(dt, options.reducedEffects, displayed, options.humanSeat);
       fireworks.update(
         dt,
         state.phase === "finished" && state.winner === options.humanSeat,

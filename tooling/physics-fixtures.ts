@@ -140,7 +140,7 @@ export function replayPhysics(name: PhysicsCase, fps = 120, historical = false) 
         winner: state.winner,
         // Retain the old digest schema; motion/events still cover the new bank response.
         balls: state.balls.map((ball) => ({ ...ball, striker: undefined, wallBounces: undefined })),
-        events: state.events,
+        events: state.events.map((event) => ({ ...event, savedPiece: undefined })),
       };
       hash.update(
         JSON.stringify(sample, (_, value: unknown) =>

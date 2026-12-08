@@ -21,7 +21,14 @@ export function emit(
   piece: number | null = null,
   details: Pick<
     GameEvent,
-    "ballId" | "otherBallId" | "radius" | "returnTo" | "impact" | "power" | "attackerSeat"
+    | "ballId"
+    | "otherBallId"
+    | "savedPiece"
+    | "radius"
+    | "returnTo"
+    | "impact"
+    | "power"
+    | "attackerSeat"
   > = {},
 ): GameEvent {
   const event: GameEvent = {
