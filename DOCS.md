@@ -27,12 +27,16 @@ sound and control settings.
 The current authored opening uses two players in levels 1–2 and four in levels
 3–5. Levels 1–20 cap at seven; later levels use the
 full 2–16 range, excluding three-player starts. A seeded weighted itinerary
-favours six. Two defenders use a rectangle; larger rosters use polygons, with
-Classic, Wide, Faceted, Compact, Spacious and Rounded variants. Eliminations can
-pass through a triangle. Bat reach uses the real wall planes, including in the
-triangle, without moving fortresses backward or reserving an unreachable gap.
+favours six. Two defenders use a rectangle, three or four use the square board,
+and larger rosters use polygons. Boards have Classic, Wide, Faceted, Compact,
+Spacious and Rounded variants. With three survivors, the square keeps an empty
+corner. At two survivors it morphs directly to the rectangle. Bat reach follows
+the current wall planes.
 
-Attempts start with one ball and add more, reaching a cap of sixteen at level 100. Supplies start at level 5 and stop arriving after the opening minute.
+Attempts start with one ball and add more, reaching a cap of sixteen at level 100.
+Health supplies unlock at level 5 and stop arriving after the opening minute.
+Power pickups appear at eight playing seconds, then every 20 playing seconds
+for the rest of the round.
 Scoreless rallies accelerate after eight active seconds, capped at 1.75×;
 scoring resets that ball's speed. Flicks add signed, decaying spin to serves and
 returns without increasing speed. Ball-to-ball contacts transfer spin. After
@@ -56,7 +60,8 @@ Zero is a valid override. Resolved settings remain fixed for the attempt.
 | `ballSpeed`                    | Initial world units/second, before rally acceleration                 |
 | `maxBalls`                     | Integer cap 1–16; starts with one                                     |
 | `ballInterval`                 | Playing seconds between additions; derived from cap unless overridden |
-| `pickupCount`                  | Total opening-minute supply budget                                    |
+| `pickupCount`                  | Total opening-minute health supply budget                             |
+| `powerPickups`                 | Powers in the recurring seed-shuffled cycle                           |
 | `bots.reaction`, `bots.jitter` | Reaction interval and maximum additional delay, seconds               |
 | `bots.error`                   | Maximum aiming-error range, radians                                   |
 | `bots.horizon`                 | Forecast horizon, seconds                                             |
@@ -88,9 +93,15 @@ and simulation. Large rosters keep bounded lights/reflection passes and pooled
 effects. iOS touch selection/callouts are suppressed on the game surface.
 
 The procedural 136 BPM electronic score opens with muted hats, adds snare and
-melodic hints, then kick/build/drop. More balls add harmony, arpeggios and brass
-on bar boundaries; the original theme returns between variations. Audio only
-observes gameplay. Collision results never wait for musical quantisation.
+melodic hints, then settles into a four-on-the-floor kick and clap backbeat.
+The kick is synthesised in memory with a short beater attack and a 53 Hz body.
+Bass ducks at each kick, and the pulse returns gradually after melodic breaks.
+Organ stabs and plucked replies support gaps in the lead. The original two-bar
+hook returns with its pitches and rhythm intact. The full round seed selects
+phrase-ending drum fills and melodic pickups that lead into the next harmony.
+The score leaves the last beat before the drop silent. More balls add harmony, arpeggios and
+brass on bar boundaries. Audio only observes gameplay. Collision results never
+wait for musical quantisation.
 Separate music/SFX volumes persist; pause, focus loss and teardown silence both.
 Wall and bat impacts have distinct cues, success/damage use different phrases,
 and bat movement uses a short smooth unpitched air pass. The rejected synthetic

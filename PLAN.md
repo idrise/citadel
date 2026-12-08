@@ -36,7 +36,7 @@ The desired game loop is simple: **move → aim a deflection → launch/return �
 | Next platform | Mobile web, touch drag and tap-to-launch |
 | Final platform phase | Online multiplayer, followed by random matchmaking |
 | Player counts | Level-owned 2–16 participants, never three at the start; levels 1–20 cap at seven; seeded weighted variety favours six; final cap awaits review |
-| Arena topology | 2: rectangle; 3–16: regular polygons; symmetrical level variants |
+| Arena topology | 2: rectangle; 3–4: square board; 5–16: regular polygons; symmetrical level variants |
 | Camera | **Perspective RTS view**, behind the selected human fortress, about 38° down; centred neutral, symmetric bat shimmy and danger zoom |
 | Artwork | Procedural geometry only; **no surface textures** |
 | Visual style | Dark frosted reflective volumes with saturated neon tracing their edges, localised bloom and softened procedural reflections |
@@ -68,7 +68,7 @@ Do not quietly make these permanent rules without a review:
 4. **Escalation tuning:** User feedback during M01 explicitly calls for a 10% larger ball, double its initial speed and timed additions of extra balls for adrenaline. Prototype default: radius 0.187, speed 24, one initial ball and another every 15 playing seconds, capped at four. The 15-second interval and cap are provisional tuning choices. M06 revisits pacing evidence; it must preserve this agreed direction unless reviewed with the user.
 5. **Two-player layout proportions:** Rectangle defenders are at the centres of opposite short ends, not two corners of a four-player arena. Tune length/width experimentally.
 6. **Ties and the final simultaneous hit:** Define a deterministic policy, then validate its feel.
-7. **End-of-life fortress:** After elimination the paddle stops defending and no health remains. M05 now gradually changes the arena to the surviving player count, usually over 2.8 seconds with a bounded-speed extension for large retargets, preserving identities and moving the floor coordinates of live balls. During that change, empty sectors remain traversable and current outer walls rebound balls. A further elimination retargets from the current shape; final victory is immediate. Transition dimensions/speed and floor carrying are provisional until M05 review; seeded eliminating-hit serve allocation remains unchanged.
+7. **End-of-life fortress:** After elimination the paddle stops defending and no health remains. At three survivors the square holds its shape and the surviving defenders keep their corners. If a larger board is still moving toward the square, it completes that transition with a vacant corner. At two survivors the board morphs directly to the rectangle. This rule applies to every level and arena variant. Board changes usually take 2.4 seconds. Posts retract in up to 160 ms, the walls move with fortress travel capped at six units per second, and posts rise in 240 ms. Longer moves extend the reshape. A retarget starts from the current shape and skips retraction if the posts are already underground. Empty sectors remain traversable, live balls move with the floor and current outer walls rebound them. Final victory is immediate.
 
 ### Prototype intuitions — provisional, to be judged by playing
 
@@ -76,7 +76,7 @@ These are starting experiments authorised for the prototype, not permanent desig
 
 - **Feel:** Start with precise, responsive defence and deliberate contact-position aiming, then explore escalating arcade pressure. The balance between precision, survival and targeting rivals is still open.
 - **Movement:** Accumulate captured horizontal mouse deltas into a bounded bat-angle target, with a maximum paddle speed; start without pronounced acceleration lag. A late save should initially feel like moving too late rather than fighting momentum. Keyboard uses the same speed limits.
-- **Aiming and bat curvature:** The bat's curved face is independent of its travel rail: rail radius 4.4, bat-face radius 1.55 and a standard half-angle chosen to retain the original 2.032-unit chord span. Rendering and swept collision use the same shape. Contact normals plus a bounded contact-offset adjustment govern returns. Serve aiming generally doubles the paddle-centre angle relative to the bisector (3.5× in the narrow triangle), capped to an inward ±1.45-rad fan. Bat travel is fitted against the real curved shape and current wall planes in every layout, leaving 0.015 units beyond its physical thickness; no ball-radius margin or two-player corner-sector cap. This permits attacks and wall banks without unreachable rail-end gaps. The optional serve marker was retired following 18 November feedback; curved/banked forecasts were removed on 14 November. Actual serve direction has no random spread. The user-requested M03/M04 swipe experiment now uses a maximum 1.4 rad/s curve decaying at 1.8/s (under 45° total), with 100ms of fading recent-motion tolerance and visible spin bands/trail. This replaces the initially imperceptible curve at the user's request; speed and held-bat aim remain intact and it awaits review.
+- **Aiming and bat curvature:** The bat's curved face is independent of its travel rail: rail radius 4.4, bat-face radius 1.55 and a standard half-angle chosen to retain the original 2.032-unit chord span. Rendering and swept collision use the same shape. Contact normals plus a bounded contact-offset adjustment govern returns. Serve aiming doubles the paddle-centre angle relative to the bisector, capped to an inward ±1.45-rad fan on boards up to six seats. Bat travel is fitted against the real curved shape and current wall planes in every layout, leaving 0.015 units beyond its physical thickness; no ball-radius margin or two-player corner-sector cap. This permits attacks and wall banks without unreachable rail-end gaps. The optional serve marker was retired following 18 November feedback; curved/banked forecasts were removed on 14 November. Actual serve direction has no random spread. The user-requested M03/M04 swipe experiment now uses a maximum 1.4 rad/s curve decaying at 1.8/s (under 45° total), with 100ms of fading recent-motion tolerance and visible spin bands/trail. This replaces the initially imperceptible curve at the user's request; speed and held-bat aim remain intact and it awaits review.
 - **Piece placement and gaps:** User feedback replaces the long fixed health arc with a compact two-row formation inside the fortress. A destroyed piece leaves a real gap, but remaining pieces can subsequently move into that space under damped spring attraction and soft separation. Only an actual collision with a surviving piece causes damage; never substitute nearest-piece damage. Survivors gradually grow by 3.5% of their original size per loss, capped at 24.5%. Visible position and scale must match authoritative moving colliders. Initially paddles can intercept from either side so returning balls do not require an invisible exception. Review whether deeper rebounds are interesting or confusing.
 - **Aim help:** Following 18 November feedback, player-facing guides stay off and the Guide On/Off control is removed. The retired saved serve-marker choice is ignored without changing volume, sensitivity or progress. Pressure slowdown remains independent and off by default. This supersedes the 14 November optional serve-direction setting and M02 preview experiment.
 - **Approach slowdown:** M02 feedback rejects routine delay. Keep optional **pressure-only relief**, off by default: detect two separated incoming catches within 0.45 seconds which demand a rapid move, and arm only the later arrival. It retains normal speed until the near-defence band, then uses a bounded 55% travel factor. Preserve the first catch's timing and ordinary bat responsiveness; maintain the existing speed cap. Latched relief can survive the first catch, and clears on departure/contact/exit/disable/elimination. Exclude paths already intercepted by another object and avoid triggering for shots one bat pose can cover. Apply equally to humans/bots; compare neither / preview / pressure-only / both. Thresholds remain reviewable and must be revisited with future spin.
@@ -94,23 +94,23 @@ The first useful review is hands-on: does moving feel right, can the player plac
 | Seats | Arena | Defender positions |
 |---|---|---|
 | **2** | Rectangle | Midpoints of opposite **short** sides; inward-facing curved rails |
-| **3** | Equilateral triangle | Three vertices, centred on inward angle bisectors |
-| **4** | Square | Four corners, matching the supplied layout sketch |
+| **3–4** | 20 × 20 world-unit square before level variants | One fortress per occupied corner, with one corner vacant at three players |
 | **5** | Regular pentagon | Five vertices |
 | **6** | Regular hexagon | Six vertices |
 | **7–16** | Larger regular polygons, experimental | One fortress per vertex; camera and resource budgets follow the roster |
 
-For 3–6 seats, derive fortress anchors, arc centre, rail radius, allowed paddle angles, wall endpoints and ball spawn locations from a single polygon specification. M05 uses this per-match specification for every consumer and transitions it gradually as seats are eliminated; stable seat IDs retain their colours/health rather than being renumbered. A fortress sits *behind* its curved defence rail, towards its vertex/anchor. Balance the angle/radius and shielding opportunity by geometry, not by eyeballing each arena separately. M01 established the four-player square. M05 delivers all five layouts for review before desktop release.
+Derive fortress anchors, arc centre, rail radius, allowed paddle angles, wall endpoints and ball spawn locations from one arena specification. The arena transitions gradually when eliminations require a new board. Stable seat IDs retain their colours and health. A fortress sits *behind* its curved defence rail, towards its vertex or anchor. M01 established the four-player square.
 
 ### Rendering contract
 
-- **No image textures, decals, sprites, photographed materials, raster skyboxes or HDRIs in the game world.** Use procedural meshes, extrusion, curves, emissive geometry, material properties, optional analytic shaders and instancing. An image atlas is permitted **only** if measured to improve particle performance. Bloom, antialiasing and reflection render targets are technical buffers, not artwork. Procedurally captured neon light cards may provide rough-metal reflections; do not add image/HDRI assets.
-- Use a responsive **perspective RTS camera** over genuinely extruded 3D geometry. The camera sits behind the selected human fortress, looking toward the arena centre at about 38° above the playing plane. Changing human seat rotates the view and selects the correct translucent foreground walls. Gameplay physics stays 2D in a separate coordinate plane. Captured relative mouse input is independent of camera projection. Bat offset drives a symmetric shimmy up to about ±1°, with a 3% dead zone and damped return to exact neutral; approaching danger adds up to 2% zoom. There is no autonomous yaw, tilt or breathing drift. Reserve roughly 6% viewport height below the complete front wall/plinth through danger zoom; retain fixed menu/title anchors. Freeze the current pose on pause or reduced effects/motion without snapping or accumulating a hidden jump. Camera motion cannot change the bat target. This supersedes the earlier orthographic and autonomous-orbit views.
+- **No imported image textures, decals, sprites, photographed materials, raster skyboxes or HDRIs in the game world.** Use procedural meshes, extrusion, curves, emissive geometry, material properties, optional analytic shaders and instancing. An image atlas is permitted **only** if measured to improve particle performance. Bloom, antialiasing and reflection render targets are technical buffers, not artwork. Procedurally captured neon light cards may provide rough-metal reflections; do not add image/HDRI assets.
+- Use a responsive **perspective RTS camera** over genuinely extruded 3D geometry. The camera sits behind the selected human fortress, looking toward the arena centre at about 38° above the playing plane. Changing human seat rotates the view and selects the correct translucent foreground walls. Gameplay physics stays 2D in a separate coordinate plane. Captured relative mouse input is independent of camera projection. Bat offset drives a symmetric shimmy up to about ±1°, with a 3% dead zone and damped return to exact neutral; approaching danger adds up to 2% zoom. There is no autonomous yaw, tilt or breathing drift. Reserve roughly 6% viewport height below the complete front wall/plinth through danger zoom; keep the menu controls anchored and fit the reflected title over the centre of the projected arena floor, inside the wall opening. Freeze the current pose on pause or reduced effects/motion without snapping or accumulating a hidden jump. Camera motion cannot change the bat target. This supersedes the earlier orthographic and autonomous-orbit views.
 - Paddles, arena borders, health pieces and balls have visible **thickness, bevels and height separation**. The M01 baseline includes a deep raised plinth, taller health pieces/bats, directional/contact shadows and **restrained bloom**, not just emissive colours. Use solid, bevelled, full-height outer walls with translucent camera-facing panels so incoming balls stay visible. Rear interior faces and the floor capture softened actual scene reflections. Use a custom antialiased edge shader to boost creases where adjacent face normals differ by at least 35°, initially 3–4.5 CSS pixels wide; do not trace coplanar triangulation or smooth facets. Walls have opaque extruded caps, shoulders, feet and supports around recessed faces, initially 2.22 units high and 0.96 units deep. Keep glow contribution restrained as edge width increases, and preserve ball readability behind opaque structure with a faint occluded-ball ghost. Genuine 3D height is an M01 requirement, not deferred aesthetic polish for M07. Reduced effects disables bloom.
-- Surround the raised arena with a subdued procedural neon ground grid, below the plinth, stretching into the distance. Use finer cells with stronger major lines, distance fading and derivative filtering to suppress distant aliasing. Keep the grid static in world space and outside camera-framing bounds; reduced effects retains it without bloom.
+- Surround the raised arena with a subdued procedural neon ground grid, below the plinth, stretching into the distance. Use finer cells with stronger major lines, distance fading and derivative filtering to suppress distant aliasing. Tie-dye colour bands drift across the exterior grid while the lines stay fixed in world space and outside camera-framing bounds. Pause and reduced effects hold the current colours. Reduced effects retains the grid without bloom.
 - Thick edges and high-contrast silhouettes remain crisp under bloom. Strongest visual emphasis: ball → defended opening → paddle → remaining health.
 - Make each player distinct by **colour plus a geometric mark/shape**, not by colour alone. Include reduced-bloom/reduced-flash options.
 - Effects are geometry-first: line arcs, sparks, shards, rings, ball trails and impacts. Particle instancing is encouraged. Don't polish every effect before the basic game is fun.
+- A local player's return displays `SAVE!` when moving the bat intercepts a shot that would first hit one of their exposed capsules within 320 ms with the bat held at its start-of-tick position. `NICE!` appears when a ball last touched by the local player destroys a rival capsule. Both cues start above the local bat and use the same animation. A collected supply displays `+1` when the capsule transfer reaches its fortress. The rewards use procedural lettering captured at startup and can appear together. The local rewards fade in and accelerate toward the camera, with a sweep of light across the lettering. Each cell emits bloom from a tile anchored at its upper-left corner that grows from one to three display pixels per side as the spacing increases. Rival supply awards stay near their fortresses. Reduced effects keeps `+1` stationary and hides `SAVE!` and `NICE!`.
 - M01 requires a four-seat screenshot and desktop gameplay capture. Once other layouts arrive in M05, screenshots of **2, 4 and 6 seats** are mandatory at relevant visual gates, along with a desktop gameplay capture. Camera framing must eventually support narrow/mobile screens without hiding the threats.
 
 The previously discussed sketch is a **layout reference**, not a requirement to render flat. It is not currently present in this workspace: do not claim a visual match without seeing it. Until it is available, use the written corner positions and health-behind-curved-rail relationship, and identify this limitation at review.
@@ -129,7 +129,7 @@ The previously discussed sketch is a **layout reference**, not a requirement to 
 - Damage requires a swept collision with an intact health piece at its current simulated position and radius; sweep relative to piece movement, not just its end position. Destroy exactly that piece, emit its destruction effect, consume the active ball and put it into a short attached/ready-to-serve state at the damaged defender if they survive. Crossing the defence arc or a missing piece causes no damage. Resolve simultaneous piece contacts deterministically; one ball can destroy at most one piece before returning. If the defender is eliminated, apply the explicitly labelled prototype serve fallback above; never attach a ball to an eliminated seat or serve after match end.
 - After losing a container, a surviving human or bot's entire remaining bank is invulnerable for two playing seconds, starting at the swept hit's sub-tick time. Protected containers rebound balls without taking damage or consuming the ball; they preserve its rally clock and striker credit. Rebounds and pickups do not extend the deadline. A soft owner-coloured pulse identifies the bank; reduced effects uses a steady tint. Pause freezes both the timer and cue. A final-container loss still eliminates normally.
 - Elimination at zero health; removed players can spectate. Edge cases include last piece lost simultaneously, serve recipient eliminated while another ball is active/returning, balls trapped near geometry and no survivors.
-- No random competitive power-ups in the default rule set; randomness (including bots/serves if needed) uses a seed and can be replayed.
+- Levels drop a power at eight playing seconds, then every 20 playing seconds until the round ends. The supply seed sets the cycle order of Multiball, Shield and Gravity Warp and their placement. Health supplies use a separate opening-minute budget. A living last striker earns the power by hitting its landed drop. Each power lasts seven playing seconds. See [PICKUPS.md](PICKUPS.md) for the effect and tuning details.
 - Start each round with **one ball**, then add one every **15 playing seconds** to a provisional default cap of **four**, as requested during M01 hands-on feedback. Ball radius is **0.187** and speed **24 units/s**, respectively 10% larger and twice the initial prototype values. Expose arrival interval (5–30s) and cap (1–8) in the experiment panel. Pausing/countdown never advance arrivals. Balls do not collide with each other in this prototype. One click launches at most one queued ball, while each ball still has an automatic deadline; eliminating a defender reassigns their pending serves. Keep zero-spin behaviour and all ball IDs deterministic.
 - Player count follows the level tuning file; keep assistance choices compact. Bot strength follows saved adaptive levels 1–100, with a level card before the opening ball; there is no difficulty selector. Starting health is three containers, augmented by temporary collectible supplies. Keep pacing experiments in the existing advanced panel.
 
@@ -1117,6 +1117,20 @@ audits remain applicable. Tests use intercepted telemetry endpoints; no live dat
 collection is claimed. This request authorises a local commit, not push, deployment
 or a Reddit review submission. Existing milestone approval gates remain unchanged.
 
+23 November production post-menu diagnosis: the owner received “Something went
+wrong” when creating a post in r/citadel_game. Read-only Devvit logs identify the
+installed 0.0.2 raw Node server's missing Content-Length header; Reddit's menu
+bridge requires a positive explicit length for a nonempty response. Authenticated
+read-only listing confirms both clicks actually created CITADEL posts (1y3uk7y
+and 1y3ukbz); no posts were created or deleted by this investigation. The subreddit
+still runs 0.0.2 while the latest uploaded private version is 0.0.3. The current
+Express response path already sets the required header. Added a regression that
+checks exact UTF-8 byte lengths on successful menu/analytics responses, unknown
+routes, wrong methods and post-creation failures. Five focused backend tests and
+Vite+ format/lint/types pass. Updating the installed app to 0.0.3 is the next step;
+this investigation does not authorise manually deploying, committing or deleting
+either duplicate post. No gameplay or production server code was changed.
+
 17 November debug-key capture follow-up: the owner requests quick +/− level stepping
 without Settings opening. A document-local browser reproduction rejected an immediate
 pointer re-capture and showed the previous code opening Resume/Settings. Debug resets
@@ -1849,6 +1863,22 @@ lasts 4.5s; the first-level message lasts 5.25s. The session sets its authoritat
 pregame countdown at Start; balls stay ready and playing time stays zero until
 it ends. Pause freezes that countdown. The pure simulation's default 1.5s remains
 for standalone fixtures; browser sessions set their calculated duration explicitly.
+The final three seconds show a centred `3`, `2` and `1` with rising synthesized cues on
+the effects bus. The briefing remains readable above the countdown. `GO!`
+starts on the first playing tick with a brighter camera rush and an ascending
+chord. Reduced effects shows steady lettering at the same times.
+A human win briefly displays the preloaded `YOU WIN` sprite, whose lit cells
+scatter as gold embers over the existing victory star and fireworks. The
+stationary result heading follows the burst and is used directly in reduced effects.
+December follow-up: the scene labels and level briefing use the neon alphabet
+captured into procedural textures with a dark outline. Countdown and result
+effects use particle captures of the same alphabet. CITADEL keeps its bevelled lettering.
+Result titles resolve to a transparent HDR capture at 256 texels per glyph and
+recede during navigation to the title or next briefing. The captured lettering
+feeds bloom through its alpha coverage. Reduced effects displays the held title immediately.
+The elimination heading reads FAILED and holds the same fit through the end of the round.
+A demotion replaces it with one foreground DEMOTED heading and a destination level
+underneath. The retry briefing labels that destination with its main level heading.
 The owner also reported automated tests disturbing the system mouse. The native
 run was stopped. All browser specs now use an enforced document-local input hook
 for capture/fullscreen and synthetic movement through the real adapters; no native
@@ -1941,6 +1971,8 @@ remain consistent with the existing scene controls. Choosing Watch leaves a smal
 scene Retry control while simulation continues. See `docs/SCENE_RETRY_GAP_REVIEW.md`
 and `docs/reviews/m09/scene-retry-gap/` for rendered comparisons, pacing samples
 and validation. Local checkpoints: `2c79309` gap geometry; `779a37c` scene UI.
+The December follow-up uses the same centred Retry, Back and Settings controls
+from human elimination through the final result, while the bots keep playing.
 Validation: clean `vp check --fix`, 445 unit tests / 71 files and 21/21 native root
 browser checks. Fourteen Pages scenarios have passing coverage: 13/14 on the
 selection run, then the new touch Retry check passes after correcting a test-only
@@ -2116,6 +2148,16 @@ this does not start M10 or authorise publication.
 look great but are too strong. Their body/outline opacities are reduced to
 20/14/9/5 percent, retaining the same history and movement. M09 awaits review.
 
+8 December mobile framing follow-up: on touch views, the camera closes in during
+the briefing and play. It fits the active capsules and central rally horizontally,
+allowing wall corners at either side to leave the screen. The plinth still defines
+the vertical fit. The full view returns for the title and results. Loss of an outer
+capsule eases into the tighter framing. The 2/4/6-seat comparisons and emulated
+Chromium and WebKit captures are in `artifacts/reviews/mobile-capsule-framing/`.
+`vp check`, 922 unit tests, the production build and all six mobile browser
+checks pass. Two desktop preference checks reproduce with the closer framing
+disabled. Physical-device review remains open.
+
 12 November bat-trail revision: the owner reported the shader blur still was not
 working and explicitly requested a few historical renders of the bat, nothing
 special. The effect now draws 2/3/4 faded copies of the full body and neon outline
@@ -2198,7 +2240,7 @@ for 2/4/6 renders and checks; M09 remains In progress and no push is authorised.
 
 #### M05 — Expand the proven solo game to 2–6 seats
 
-**Implement:** Extend arena generation to rectangle, triangle, pentagon and hexagon alongside the square. Support one human in any seat and bots in the others. Refine seeded intercept/deflect bots with reaction delay and imperfect prediction. The originally delivered Beginner/Standard/Expert settings are superseded by the 12 November saved 1–100 progression amendment. Add player-count selection, basic results and developer statistics. Provide readable containers and consistent rules in every layout (currently three initial containers plus collectible supplies). Keep only essential visual polish; follow the established GitHub Pages publishing policy.
+**Implement:** Extend arena generation to rectangle, pentagon and hexagon alongside the square. The square serves three or four defenders. Support one human in any seat and bots in the others. Refine seeded intercept/deflect bots with reaction delay and imperfect prediction. The originally delivered Beginner/Standard/Expert settings are superseded by the 12 November saved 1–100 progression amendment. Add player-count selection, basic results and developer statistics. Provide readable containers and consistent rules in every layout (currently three initial containers plus collectible supplies). Keep only essential visual polish; follow the established GitHub Pages publishing policy.
 When a player dies, then the board slowly morphs to the new layout, not so quickly that it makes it impossible to defend. This way the player count is dynamic.
 
 **Acceptance:** Play and rematch full 2/3/4/5/6-seat games locally; symmetry/rail geometry tests cover all layouts; provide 2/4/6 screenshots and gameplay capture. Bots use normal input intents and exhibit meaningful skill differences. **Major review gate:** Play ten rounds across 2/4/6. If the idea is not fun, iterate rather than continue. **STOP: REVIEW REQUIRED — M05.**
@@ -2311,7 +2353,7 @@ Cloudflare documentation to check when implementing (product behaviour and plan 
 
 | Dimension | Minimum cases |
 |---|---|
-| Players / arena | 2 rectangle, 3 triangle, 4 square, 5 pentagon, 6 hexagon |
+| Players / arena | 2 rectangle, 3 and 4 square, 5 pentagon, 6 hexagon |
 | Human/bots | One human + 1/2/3/4/5 bots; later mixed human/bot online |
 | Ball count | 1, 2, 4, 6, 8 (including simultaneous contacts) |
 | Physics | Head-on, tangent, corners, max speed, wall/paddle/arc coincidence, spin off/on |
