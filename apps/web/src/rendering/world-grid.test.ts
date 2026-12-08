@@ -1,7 +1,13 @@
 import { Box3, Vector3 } from "three";
 import { expect, it, vi } from "vite-plus/test";
 import { createStage } from "./stage";
-import { createWorldGrid, GRID_FADE_END, GRID_FADE_START } from "./world-grid";
+import {
+  advanceGridDye,
+  createWorldGrid,
+  GRID_DYE_CYCLE_SECONDS,
+  GRID_FADE_END,
+  GRID_FADE_START,
+} from "./world-grid";
 import { createArenaCamera } from "./camera";
 import { disposeScene } from "./dispose-scene";
 
@@ -43,4 +49,28 @@ it("releases the grid shader and geometry with normal scene cleanup", () => {
   disposeScene(grid);
   expect(geometry).toHaveBeenCalledOnce();
   expect(material).toHaveBeenCalledOnce();
+});
+
+it("cycles the dye on its own clock while the exterior grid stays in place", () => {
+  const grid = createWorldGrid();
+  const other = createWorldGrid();
+  const phase = grid.material.uniforms.dyePhase!;
+  const start = grid.position.clone();
+  const quarter = GRID_DYE_CYCLE_SECONDS / 4;
+  advanceGridDye(grid, quarter, false);
+  expect(phase.value).toBeCloseTo(Math.PI / 2);
+  expect(other.material.uniforms.dyePhase!.value).toBe(0);
+  expect(grid.position).toEqual(start);
+
+  advanceGridDye(grid, quarter, true);
+  advanceGridDye(grid, 0, false);
+  advanceGridDye(grid, Number.NaN, false);
+  expect(phase.value).toBeCloseTo(Math.PI / 2);
+
+  advanceGridDye(grid, 4 * quarter, false);
+  expect(phase.value).toBeCloseTo(Math.PI / 2);
+  advanceGridDye(grid, quarter, false);
+  expect(phase.value).toBeCloseTo(Math.PI);
+  disposeScene(grid);
+  disposeScene(other);
 });

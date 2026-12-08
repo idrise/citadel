@@ -25,7 +25,7 @@ import { cameraDanger, createCameraMotion } from "./camera-motion";
 import { createBloom } from "./bloom";
 import { createNeonEnvironment } from "./neon-environment";
 import { lightArena } from "./lighting";
-import { createWorldGrid } from "./world-grid";
+import { advanceGridDye, createWorldGrid } from "./world-grid";
 import { effectsProfile } from "./quality";
 import { musicLight } from "./music-light";
 import type { SceneAction } from "./scene-menu";
@@ -315,6 +315,7 @@ export function createViewport(
       );
       settingsControls.update(menu.settingsTargets, menuState.settings?.open ?? false);
       const pulse = options.musicPulse ?? 0;
+      advanceGridDye(worldGrid, dt, options.reducedEffects || Boolean(menuState.settings?.open));
       worldGrid.material.uniforms.musicGain!.value = musicLight(
         pulse,
         options.reducedEffects,
