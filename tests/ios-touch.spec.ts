@@ -1,11 +1,16 @@
 import { expect, test } from "./fixtures";
 import { configureGame, finishIntroduction, openGame, selectFortress } from "./helpers";
 
-test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+test.use({
+  hasTouch: true,
+  isMobile: true,
+  reducedMotion: "reduce",
+  viewport: { width: 390, height: 844 },
+});
 
 test("touch serving blocks iOS selection and callouts while Settings stays usable", async ({
   page,
-}, info) => {
+}) => {
   test.setTimeout(180000);
   // Native Home Screen menus still require a physical-device retest.
   const errors: string[] = [];
@@ -59,7 +64,6 @@ test("touch serving blocks iOS selection and callouts while Settings stays usabl
   expect(Number(await page.getByLabel("Bat angle", { exact: true }).textContent())).toBeGreaterThan(
     angle,
   );
-  await page.screenshot({ path: info.outputPath("ios-touch-playing.png") });
   await page.getByRole("button", { name: "Pause", exact: true }).tap();
   await expect(page.getByRole("heading", { name: "Paused", exact: true })).toBeVisible();
   const resume = page.getByRole("button", { name: "Resume", exact: true });

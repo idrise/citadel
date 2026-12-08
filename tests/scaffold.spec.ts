@@ -1,76 +1,84 @@
-import { expect, test } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
 import { openGame, play, pause } from "./helpers";
+
+async function checkSettingsProfile(page: Page) {
+  const local = process.env.CITADEL_BUILD_MODE === "local-debug";
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const panel = page.getByRole("navigation", { name: "Game settings", exact: true });
+  await expect(panel).toBeVisible();
+  for (const name of ["Save performance report", "Run performance test"])
+    await expect(panel.getByRole("button", { name, exact: true })).toHaveCount(local ? 1 : 0);
+  for (const name of ["Reset progress", "Resume", "Restart"])
+    await expect(panel.getByRole("button", { name, exact: true })).toBeInViewport();
+  await expect(panel.getByRole("button")).toHaveCount(local ? 5 : 3);
+  expect(
+    await page.evaluate(
+      () => typeof (window as unknown as { __citadelPerformance?: unknown }).__citadelPerformance,
+    ),
+  ).toBe(local ? "function" : "undefined");
+}
 
 for (const touch of [false, true])
   test.describe(touch ? "touch release gate" : "desktop release gate", () => {
     test.use({
       hasTouch: touch,
       isMobile: touch,
+      // Keep the real Settings controls responsive when WebGL runs in software.
+      reducedMotion: "reduce",
       viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     });
-    test("Settings diagnostic actions match the build profile", async ({ page }, info) => {
+    test("Settings diagnostic actions match the build profile", async ({ page }) => {
       test.setTimeout(120000); // Software WebGL startup can be slow on shared CI workers.
-      const local = process.env.CITADEL_BUILD_MODE === "local-debug";
       await page.goto("./");
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
-      const panel = page.getByRole("navigation", { name: "Game settings", exact: true });
-      await expect(panel).toBeVisible();
-      for (const name of ["Save performance report", "Run performance test"])
-        await expect(panel.getByRole("button", { name, exact: true })).toHaveCount(local ? 1 : 0);
-      for (const name of ["Reset progress", "Resume", "Restart"])
-        await expect(panel.getByRole("button", { name, exact: true })).toBeInViewport();
-      await expect(panel.getByRole("button")).toHaveCount(local ? 5 : 3);
-      expect(
-        await page.evaluate(
-          () =>
-            typeof (window as unknown as { __citadelPerformance?: unknown }).__citadelPerformance,
-        ),
-      ).toBe(local ? "function" : "undefined");
-      await page.screenshot({ path: info.outputPath("build-settings.png") });
+      await checkSettingsProfile(page);
     });
   });
 
-test("production game fills the viewport and refreshes under the Pages path", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(120000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("response", (response) => {
-    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
-  });
-  await page.goto("./");
-  await expect(page).toHaveTitle("Citadel");
-  const canvas = page.getByRole("application", { name: "Citadel arena" });
-  await expect(canvas).toBeVisible();
-  const bounds = (await canvas.boundingBox())!;
-  expect(bounds.x).toBe(0);
-  expect(bounds.y).toBe(0);
-  expect(bounds.width).toBe(page.viewportSize()!.width);
-  expect(bounds.height).toBe(page.viewportSize()!.height);
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(1);
-  expect(errors).toEqual([]);
-  // Inspect the real entry/preloaded chunks, not just the requested Vite mode.
-  const sources = await page
-    .locator("script[src],link[rel=modulepreload]")
-    .evaluateAll((nodes) =>
-      nodes.map((node) =>
-        node instanceof HTMLScriptElement ? node.src : (node as HTMLLinkElement).href,
-      ),
-    );
-  expect(sources.length).toBeGreaterThan(0);
-  for (const source of sources) {
-    expect(source).not.toContain("/@vite/client");
-    const response = await page.request.get(source);
-    expect(response.ok()).toBe(true);
-    const javascript = await response.text();
-    expect(javascript).not.toContain("Download the React DevTools");
-    expect(javascript).not.toContain("react_stack_bottom_frame");
-  }
-  await page.screenshot({ path: testInfo.outputPath("fullscreen-start.png") });
-});
+test(
+  "production game fills the viewport and refreshes under the Pages path",
+  { tag: "@release-smoke" },
+  async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 800, height: 600 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("response", (response) => {
+      if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+    });
+    await page.goto("./");
+    await expect(page).toHaveTitle("Citadel");
+    const canvas = page.getByRole("application", { name: "Citadel arena" });
+    await expect(canvas).toBeVisible();
+    const bounds = (await canvas.boundingBox())!;
+    expect(bounds.x).toBe(0);
+    expect(bounds.y).toBe(0);
+    expect(bounds.width).toBe(page.viewportSize()!.width);
+    expect(bounds.height).toBe(page.viewportSize()!.height);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(1);
+    // Inspect the real entry/preloaded chunks, not just the requested Vite mode.
+    const sources = await page
+      .locator("script[src],link[rel=modulepreload]")
+      .evaluateAll((nodes) =>
+        nodes.map((node) =>
+          node instanceof HTMLScriptElement ? node.src : (node as HTMLLinkElement).href,
+        ),
+      );
+    expect(sources.length).toBeGreaterThan(0);
+    for (const source of sources) {
+      expect(source).not.toContain("/@vite/client");
+      const response = await page.request.get(source);
+      expect(response.ok()).toBe(true);
+      const javascript = await response.text();
+      expect(javascript).not.toContain("Download the React DevTools");
+      expect(javascript).not.toContain("react_stack_bottom_frame");
+    }
+    await checkSettingsProfile(page);
+    expect(errors).toEqual([]);
+  },
+);
 
 test("active play is pure canvas without the surrounding HUD or text", async ({ page }) => {
   await openGame(page);

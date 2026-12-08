@@ -52,9 +52,12 @@ PAGES_BASE_PATH=/citadel/ pnpm test:browser
 ```
 
 Use `PLAYWRIGHT_RENDERER=hardware pnpm test:browser --workers=1` for a local
-host-GPU review. CI uses software WebGL and a short startup/refresh and Settings
-smoke selection; the full browser suite is a separate local check. Match
-`PAGES_BASE_PATH` between build and preview/tests (`/` for a root site).
+host-GPU review. Release workflows run one software WebGL smoke test that checks
+startup, refresh, assets and Settings with reduced effects. The itch.io workflow
+also checks static artwork metadata with JavaScript disabled. Touch input unit
+tests run in CI, and the full touch-serving browser test runs with the local
+browser suite. Match `PAGES_BASE_PATH` between build and preview/tests (`/` for a
+root site).
 
 Automated browser input must stay inside the page: use `tests/fixtures.ts` and
 `window.__citadelTestInput`. Standalone reviewers must install the same virtual
