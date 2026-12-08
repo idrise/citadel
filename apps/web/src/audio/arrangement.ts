@@ -58,10 +58,10 @@ export function arrangementAt(step: number) {
 
 // Dm9 / Bbmaj7 / Fadd9 / Csus2. Voicings and themes are authored for Citadel.
 export const HARMONY = [
-  { bass: 38, pad: [50, 57, 60, 65], scale: [62, 65, 67, 69, 72, 74, 77] },
-  { bass: 34, pad: [46, 53, 57, 62], scale: [62, 65, 69, 70, 74, 77, 81] },
-  { bass: 41, pad: [53, 60, 65, 69], scale: [60, 65, 67, 69, 72, 77, 81] },
-  { bass: 36, pad: [48, 55, 60, 62], scale: [60, 62, 65, 67, 72, 74, 79] },
+  { bass: 38, pad: [50, 57, 60, 65], scale: [62, 65, 67, 69, 72, 74, 77], shell: [65, 72] },
+  { bass: 34, pad: [46, 53, 57, 62], scale: [62, 65, 69, 70, 74, 77, 81], shell: [62, 69] },
+  { bass: 41, pad: [53, 60, 65, 69], scale: [60, 65, 67, 69, 72, 77, 81], shell: [60, 69] },
+  { bass: 36, pad: [48, 55, 60, 62], scale: [60, 62, 65, 67, 72, 74, 79], shell: [62, 67] },
 ] as const;
 export type Arrangement = ReturnType<typeof arrangementAt>;
 

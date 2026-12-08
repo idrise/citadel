@@ -32,11 +32,11 @@ it("gives the breakdown harmonic space instead of just lowering a drum loop", ()
   expect(breakdown.filter((c) => c.voice === "lead").length).toBeGreaterThan(15);
   expect(breakdown.some((c) => c.voice === "arp")).toBe(false);
 });
-it("accelerates a rising snare build, breathes, then releases full drums and doubled melody", () => {
+it("accelerates the build into a drum fill, breathes, then releases full drums and doubled melody", () => {
   const count = (start: number) =>
     Array.from({ length: 16 }, (_, i) => composeStep(start + i, [], 0, 0))
       .flat()
-      .filter((c) => c.voice === "snare").length;
+      .filter((c) => c.voice === "snare" || c.voice === "tom").length;
   expect(count(192)).toBeLessThan(count(224));
   expect(count(224)).toBeLessThan(count(240));
   expect(composeStep(252, [], 0, 0).map((c) => c.voice)).toEqual(["breath"]);
@@ -66,6 +66,32 @@ it("starts with muted hats, then snare, before the driving kick arrives", () => 
   expect(next.some((c) => c.voice === "snare")).toBe(true);
   expect(next.some((c) => c.voice === "kick")).toBe(false);
   expect(composeStep(64, [], 0, 0).some((c) => c.voice === "kick")).toBe(true);
+});
+
+it("locks the groove and drop to quarter-note kicks with a second- and fourth-beat backbeat", () => {
+  const rhythm = (bar: number, voice: "kick" | "clap") =>
+    Array.from({ length: 16 }, (_, position) =>
+      composeStep(bar * 16 + position, [], 0, 0).some((cue) => cue.voice === voice)
+        ? [position]
+        : [],
+    ).flat();
+  for (const bar of [4, 5, 6, 7, 16, 17, 18, 23]) {
+    expect(rhythm(bar, "kick")).toEqual([0, 4, 8, 12]);
+    expect(rhythm(bar, "clap")).toEqual([4, 12]);
+  }
+  for (const [bar, positions] of [
+    [12, []],
+    [13, [0, 8]],
+    [14, [0, 4, 8, 12]],
+    [15, [0, 4, 8]],
+    [27, []],
+    [28, [0, 8]],
+  ] as const)
+    expect(rhythm(bar, "kick")).toEqual(positions);
+  const velocity = (step: number) =>
+    composeStep(step, [], 0, 0).find((c) => c.voice === "kick")!.velocity;
+  expect(velocity(64)).toBeGreaterThan(velocity(68));
+  expect(velocity(256)).toBeGreaterThan(velocity(64));
 });
 
 it("never schedules the same monophonic hi-hat twice when performance and global layers coincide", () => {

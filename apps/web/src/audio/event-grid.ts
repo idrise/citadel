@@ -31,6 +31,11 @@ export function createEventConductor() {
     plan(cues: readonly MusicCue[], now: number, anchor: GridAnchor): TimedCue[] {
       const result: TimedCue[] = [];
       for (const source of cues) {
+        // Level-start cues follow the simulation clock, independent of the score grid.
+        if (source.voice === "countdown") {
+          result.push({ cue: source, time: now + 0.005, step: anchor.step });
+          continue;
+        }
         const grid = nextGrid(
           now + 0.005,
           anchor,
@@ -104,7 +109,14 @@ export function createEventConductor() {
         }
       }
       // Dense collisions become a bounded musical gesture, never an unbounded future queue.
-      const outcomes = new Set(["damage", "breach", "success", "eliminate", "victory"]);
+      const outcomes = new Set([
+        "countdown",
+        "damage",
+        "breach",
+        "success",
+        "eliminate",
+        "victory",
+      ]);
       const important = result.filter((p) => outcomes.has(p.cue.voice));
       const incidental = result.filter((p) => !outcomes.has(p.cue.voice));
       return [...important, ...incidental].slice(0, 32).sort((a, b) => a.time - b.time);

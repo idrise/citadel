@@ -8,6 +8,8 @@ import {
 import { createMusicDirector, type MusicFrame } from "./director";
 import type { EngineLoader, MusicEngine, MusicStatus } from "./ports";
 import type { GameEvent } from "../simulation/types";
+import type { LevelStartCue, LevelStartText } from "../session/level-start-cue";
+import type { MusicCue } from "./music-types";
 import { VICTORY_TAIL_SECONDS } from "./victory-outro";
 
 interface Dependencies {
@@ -18,6 +20,12 @@ const defaults: Dependencies = {
   createContext: createPlaybackContext,
   load: async (context, onStep) =>
     (await import("./tone-engine")).createToneEngine(context, onStep),
+};
+const START_SOUNDS: Record<LevelStartText, MusicCue> = {
+  "3": { voice: "countdown", note: 64, duration: 0.07, velocity: 0.58 },
+  "2": { voice: "countdown", note: 67, duration: 0.08, velocity: 0.63 },
+  "1": { voice: "countdown", note: 69, duration: 0.1, velocity: 0.7 },
+  "GO!": { voice: "countdown", note: 69, notes: [69, 76, 81], duration: 0.21, velocity: 0.85 },
 };
 
 /** Owns gesture unlocking, lazy loading and teardown. Audio failure never interrupts the match. */
@@ -37,6 +45,7 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
   let applied = "";
   let appliedMix = "";
   let endingUntil = 0;
+  let lastStartCue: LevelStartText | null = null;
   const contextChanges: { atMs: number; state: string }[] = [];
   const rememberContext = () => {
     const state = context?.state ?? "unavailable";
@@ -169,11 +178,20 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
         fail();
       }
     },
-    observe(frame: MusicFrame, events: readonly GameEvent[]) {
+    observe(
+      frame: MusicFrame,
+      events: readonly GameEvent[],
+      startCue: LevelStartCue | null = null,
+    ) {
       if (disposed) return;
       const cues = director.observe(frame, events);
       if (engine && wanted && enabled && unlocked && !failed && !disposed)
         try {
+          // Allow for a short gesture-unlock or lazy-load delay near the beat.
+          if (startCue && startCue.age < 0.18 && startCue.text !== lastStartCue) {
+            lastStartCue = startCue.text;
+            if (effectsVolume > 0) cues.push(START_SOUNDS[startCue.text]);
+          }
           engine.play(cues);
           const victory = events.find((event) => event.type === "victory");
           if (victory) {

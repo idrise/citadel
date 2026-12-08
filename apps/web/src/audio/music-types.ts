@@ -12,8 +12,11 @@ export type Voice =
   | "openHat"
   | "clap"
   | "snare"
+  | "tom"
   | "pad"
   | "arp"
+  | "organ"
+  | "pluck"
   | "riser"
   | "crash"
   | "damage"
@@ -30,6 +33,7 @@ export type Voice =
   | "success"
   | "serve"
   | "ricochet"
+  | "countdown"
   | "eliminate"
   | "victory";
 export interface MusicCue {

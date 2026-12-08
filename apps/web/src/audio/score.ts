@@ -2,6 +2,19 @@ import { barFeel, isHomeBar, melodyAt } from "./phrasing";
 import { addBallLayers, harmonyNote } from "./ball-layers";
 import { arrangementAt, harmonyAt } from "./arrangement";
 import { SIXTEENTH, type MusicCue, type Voice } from "./music-types";
+import { phraseFillAt } from "./phrase-fills";
+import { accompanimentAt } from "./accompaniment";
+
+const UPPER_VOICES = new Set<Voice>([
+  "lead",
+  "player",
+  "harmony",
+  "arp",
+  "answer",
+  "brass",
+  "organ",
+  "pluck",
+]);
 
 export function composeStep(
   step: number,
@@ -10,6 +23,7 @@ export function composeStep(
   pressure: number,
   balls = 1,
   variant = 0,
+  fillSeed = variant,
 ): MusicCue[] {
   const a = arrangementAt(step),
     p = a.position;
@@ -22,11 +36,27 @@ export function composeStep(
   ): MusicCue => ({ voice, note, velocity, duration, brightness });
   if (a.breath) return p === 12 ? [cue("breath", 0, 0, 4 * SIXTEENTH)] : [];
   const out: MusicCue[] = [];
+  const arrange = () => {
+    const cues = [...out, ...addBallLayers(step, out, balls, streak, variant)];
+    const fill = phraseFillAt(a, variant, fillSeed);
+    if (!fill) return cues;
+    // Replace occupied parts so a dense arrangement still leaves room for the fill.
+    return [
+      ...cues.filter(
+        ({ voice }) =>
+          !(fill.clearMelody && UPPER_VOICES.has(voice)) &&
+          !(fill.replaceSnare && voice === "snare") &&
+          !fill.cues.some((hit) => hit.voice === voice),
+      ),
+      ...fill.cues,
+    ];
+  };
   if (p === 0) out.push(cue("open", 0, 0));
   const chord = harmonyAt(a.bar, variant);
   const feel = barFeel(a.bar, variant),
     home = isHomeBar(a.bar);
   const drop = a.section === "drop",
+    groove = a.section === "groove",
     build = a.section === "build",
     space = a.section === "breakdown" || a.section === "melodic";
   const bright = drop ? 1 : build ? 0.25 + a.progress * 0.75 : space ? 0.65 : 0.5;
@@ -41,10 +71,17 @@ export function composeStep(
       out.push(
         cue("player", phrase[Math.floor(step / 4) % phrase.length]!, 0.5, SIXTEENTH * 1.5, 0.3),
       );
-    return [...out, ...addBallLayers(step, out, balls, streak, variant)];
+    return arrange();
   }
-  const kick = !space && (!build || a.progress > 0.5);
-  if (kick && p % 4 === 0) out.push(cue("kick", 26, drop ? 0.95 : 0.8, 0.24));
+  // Give the melody room after the drop, then let a half-time pulse lead back to the build.
+  const returningPulse = a.section === "melodic" && a.progress >= 0.5;
+  const buildingPulse = build && a.progress >= 0.25;
+  const quarterNotes = drop || groove || (buildingPulse && a.progress >= 0.5);
+  if (p % (quarterNotes ? 4 : 8) === 0 && (quarterNotes || buildingPulse || returningPulse)) {
+    const accent = p === 0 ? 0.06 : 0;
+    const velocity = drop ? 0.94 : groove ? 0.84 : build ? 0.64 + a.progress * 0.22 : 0.67;
+    out.push(cue("kick", 0, velocity + accent, 0.21));
+  }
   if (
     !space &&
     (!build || a.progress < 0.75) &&
@@ -72,7 +109,7 @@ export function composeStep(
       ...cue(
         "lead",
         note,
-        drop ? 0.9 : space ? 0.82 : 0.72,
+        drop ? 0.77 : space ? 0.82 : groove ? 0.65 : 0.72,
         SIXTEENTH * (space ? 2 : 1.6) * feel.articulation,
         Math.max(0, Math.min(1, bright + feel.brightness)),
       ),
@@ -82,6 +119,8 @@ export function composeStep(
     });
   }
   const lead = out.find((item) => item.voice === "lead");
+  const accompaniment = accompanimentAt(a, chord, theme, balls, variant);
+  if (accompaniment) out.push(accompaniment);
   // Sparse, quiet harmony can support the tune even before the second ball unlocks its full layer.
   if (balls < 2 && lead && (home || feel.accompaniment === "harmony") && (p % 4 === 0 || p === 14))
     out.push(cue("harmony", harmonyNote(lead.note, chord.pad), 0.27, lead.duration * 1.1, 0.45));
@@ -110,12 +149,10 @@ export function composeStep(
     );
   }
   if (!space && p % 2 === 0) out.push(cue("hat", 0, p % 4 === 2 ? 0.55 : 0.25, 0.035));
-  if ((drop || a.section === "groove") && p % 4 === 2) out.push(cue("openHat", 0, 0.4, 0.12));
-  if ((drop || a.section === "groove") && [4, 12].includes(p)) out.push(cue("clap", 0, 0.66, 0.11));
-  // Four/eight-bar answers and fills make long rounds develop rather than repeat a short loop.
-  if (!build && a.bar % 8 === 7 && [11, 14, 15].includes(p))
-    out.push(cue("snare", 0, p === 15 ? 0.5 : 0.28, 0.04, bright));
-  if (space && a.bar % 4 >= 2 && [3, 10, 14].includes(p))
+  if ((drop || groove) && p % 4 === 2) out.push(cue("openHat", 0, p === 14 ? 0.5 : 0.4, 0.12));
+  if ((drop || groove) && [4, 12].includes(p))
+    out.push(cue("clap", 0, (drop ? 0.79 : 0.72) + (p === 12 ? 0.06 : 0), 0.1));
+  if (space && !accompaniment && a.bar % 4 >= 2 && [3, 10, 14].includes(p))
     out.push(cue("answer", chord.scale[(p + a.bar) % 7]! - 12, 0.42, SIXTEENTH * 2.5, 0.4));
   if (build) {
     const spacing = a.progress < 0.45 ? 4 : a.progress < 0.78 ? 2 : 1;
@@ -126,5 +163,5 @@ export function composeStep(
   }
   if (a.first && drop) out.push(cue("crash", 0, 0.6, 1.2));
   if (drop && pressure > 0.5 && streak < 4 && p === 15) out.push(cue("hat", 0, 0.32, 0.04));
-  return [...out, ...addBallLayers(step, out, balls, streak, variant)];
+  return arrange();
 }

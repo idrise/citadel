@@ -43,6 +43,17 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
       envelope: { attack: 0.18, decay: 0.3, sustain: 0.65, release: 0.35 },
     },
   }).connect(padFilter);
+  const organPan = new Tone.Panner({ context, pan: -0.22 }).connect(output);
+  const organ = new Tone.PolySynth({
+    context,
+    voice: Tone.Synth,
+    maxPolyphony: 4,
+    options: {
+      volume: -14,
+      oscillator: { type: "custom", partials: [1, 0.44, 0.28, 0.12] },
+      envelope: { attack: 0.004, decay: 0.07, sustain: 0.18, release: 0.045 },
+    },
+  }).connect(organPan);
   const bassGain = new Tone.Gain({ context, gain: 1 }).connect(output);
   const bass = new Tone.MonoSynth({
     context,
@@ -66,6 +77,12 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
     envelope: { attack: 0.005, decay: 0.16, sustain: 0.12, release: 0.08 },
   }).connect(bassGain);
   const arpPan = new Tone.Panner({ context, pan: 0.18 }).connect(delay);
+  const pluck = new Tone.Synth({
+    context,
+    volume: -14,
+    oscillator: { type: "custom", partials: [1, 0.18, 0.48, 0.06, 0.22] },
+    envelope: { attack: 0.002, decay: 0.12, sustain: 0, release: 0.09 },
+  }).connect(arpPan);
   const arp = new Tone.FMSynth({
     context,
     volume: -16,
@@ -90,8 +107,9 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
   }).connect(riseFilter);
   return {
     duck(time: number) {
-      bassGain.gain.setValueAtTime(0.25, time);
-      bassGain.gain.exponentialRampToValueAtTime(1, time + 0.16);
+      bassGain.gain.setValueAtTime(0.2, time);
+      bassGain.gain.setValueAtTime(0.2, time + 0.045);
+      bassGain.gain.exponentialRampToValueAtTime(1, time + 0.17);
     },
     play(cue: MusicCue, time: number) {
       const { voice, duration, velocity } = cue,
@@ -104,6 +122,10 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
       } else if (voice === "pad") {
         padFilter.frequency.setValueAtTime(800 + brightness * 1500, time);
         pad.triggerAttackRelease((cue.notes ?? [cue.note]).map(hz), duration, time, velocity);
+      } else if (voice === "organ") {
+        organ.triggerAttackRelease((cue.notes ?? [cue.note]).map(hz), duration, time, velocity);
+      } else if (voice === "pluck") {
+        pluck.triggerAttackRelease(hz(cue.note), duration, time, velocity);
       } else if (voice === "bass") {
         bass.filter.detune.setValueAtTime((brightness - 0.5) * 1800, time);
         bass.triggerAttackRelease(hz(cue.note), duration, time, velocity);
@@ -123,11 +145,14 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
         leadFilter,
         pad,
         padFilter,
+        organ,
+        organPan,
         padPan,
         bass,
         sub,
         bassGain,
         arp,
+        pluck,
         arpPan,
         player,
         rise,

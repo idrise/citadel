@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { renderKickDrum } from "./kick-drum";
 import type { MusicCue } from "./music-types";
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 export function createDrums(
@@ -6,14 +7,11 @@ export function createDrums(
   output: Tone.InputNode,
   liveOutput: Tone.InputNode,
 ) {
-  // Bring the rhythmic pulse forward; retain quieter hats and crash headroom.
-  const kick = new Tone.MembraneSynth({
-    context,
-    volume: -7,
-    pitchDecay: 0.045,
-    octaves: 4.5,
-    envelope: { attack: 0.001, decay: 0.25, sustain: 0, release: 0.08 },
-  }).connect(output);
+  const sampleRate = context.sampleRate;
+  const kickSamples = renderKickDrum(sampleRate);
+  const kickBuffer = context.createBuffer(1, kickSamples.length, sampleRate);
+  kickBuffer.copyToChannel(kickSamples, 0);
+  const activeKicks = new Set<Tone.ToneBufferSource>();
   const high = new Tone.Filter({ context, type: "highpass", frequency: 6500 }).connect(output);
   const hat = new Tone.NoiseSynth({
     context,
@@ -33,22 +31,29 @@ export function createDrums(
   }).connect(output);
   const clap = new Tone.NoiseSynth({
     context,
-    volume: -11,
-    envelope: { attack: 0.002, decay: 0.11, sustain: 0, release: 0.04 },
+    volume: -9,
+    envelope: { attack: 0.001, decay: 0.095, sustain: 0, release: 0.035 },
   }).connect(clapFilter);
   const snareFilter = new Tone.Filter({ context, type: "highpass", frequency: 1300 }).connect(
     output,
   );
   const snare = new Tone.NoiseSynth({
     context,
-    volume: -13,
+    volume: -11,
     envelope: { attack: 0.001, decay: 0.075, sustain: 0, release: 0.025 },
   }).connect(snareFilter);
   const snareBody = new Tone.Synth({
     context,
-    volume: -18,
+    volume: -16,
     oscillator: { type: "triangle" },
     envelope: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.02 },
+  }).connect(output);
+  const tom = new Tone.MembraneSynth({
+    context,
+    volume: -12,
+    pitchDecay: 0.024,
+    octaves: 1.35,
+    envelope: { attack: 0.002, decay: 0.11, sustain: 0, release: 0.04 },
   }).connect(output);
   const crashFilter = new Tone.Filter({ context, type: "highpass", frequency: 3000 }).connect(
     output,
@@ -72,23 +77,32 @@ export function createDrums(
   return {
     play(cue: MusicCue, time: number) {
       const { voice, velocity, duration } = cue;
-      if (voice === "kick") kick.triggerAttackRelease(hz(cue.note), duration, time, velocity);
-      else if (voice === "hat") hat.triggerAttackRelease(duration, time, velocity);
+      if (voice === "kick") {
+        const kick = new Tone.ToneBufferSource({
+          context,
+          url: kickBuffer,
+          onended: () => activeKicks.delete(kick),
+        }).connect(output);
+        activeKicks.add(kick);
+        kick.start(time, 0, undefined, velocity);
+      } else if (voice === "hat") hat.triggerAttackRelease(duration, time, velocity);
       else if (voice === "openHat") openHat.triggerAttackRelease(duration, time, velocity);
       else if (voice === "clap") clap.triggerAttackRelease(duration, time, velocity);
       else if (voice === "snare") {
         snareFilter.frequency.setValueAtTime(1000 + (cue.brightness ?? 0.5) * 2000, time);
         snare.triggerAttackRelease(duration, time, velocity);
         snareBody.triggerAttackRelease(180, duration, time, velocity);
-      } else if (voice === "crash") crash.triggerAttackRelease(duration, time, velocity);
+      } else if (voice === "tom") tom.triggerAttackRelease(hz(cue.note), duration, time, velocity);
+      else if (voice === "crash") crash.triggerAttackRelease(duration, time, velocity);
       else if (voice === "damage")
         damage.triggerAttackRelease(hz(cue.note), duration, time, velocity);
       else return false;
       return true;
     },
     dispose() {
+      for (const kick of activeKicks) kick.dispose();
+      activeKicks.clear();
       for (const node of [
-        kick,
         hat,
         openHat,
         high,
@@ -97,6 +111,7 @@ export function createDrums(
         snare,
         snareBody,
         snareFilter,
+        tom,
         crash,
         crashFilter,
         damage,

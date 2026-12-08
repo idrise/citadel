@@ -115,3 +115,16 @@ it("never lets a wall ricochet suppress a capsule breach, and protects outcomes 
   expect(dense.some((p) => p.cue.voice === "breach")).toBe(true);
   expect(dense.some((p) => p.cue.voice === "victory")).toBe(true);
 });
+it("plays the countdown attack on the round clock with its exact pitch", () => {
+  const conductor = createEventConductor();
+  const cue = {
+    voice: "countdown",
+    note: 69,
+    notes: [69, 76, 81],
+    duration: 0.21,
+    velocity: 0.85,
+  } as const;
+  expect(conductor.plan([cue], 3.16, { time: 3.2, step: 128 })).toEqual([
+    { cue, time: 3.165, step: 128 },
+  ]);
+});

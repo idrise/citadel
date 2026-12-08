@@ -14,6 +14,7 @@ export async function renderMusicPreview(
     voices?: readonly Voice[];
     hits?: boolean;
     balls?: number;
+    seed?: number;
     startStep?: number;
     demo?: "layers" | "success" | "loss";
   } = {},
@@ -34,7 +35,7 @@ export async function renderMusicPreview(
       context.destination.volume.value = 20 * Math.log10(0.45);
       limiter = new Tone.Limiter({ context, threshold: -3 }).toDestination();
       instruments = createInstruments(context, limiter);
-      const director = createMusicDirector(0, 2026);
+      const director = createMusicDirector(0, options.seed ?? 2026);
       const conductor = createEventConductor();
       let step = 0,
         eventId = 0;

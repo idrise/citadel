@@ -112,6 +112,7 @@ export function createMusicDirector(humanSeat: number, seed: number) {
         intensity(),
         activeBalls,
         ((seed ^ (seed >>> 16)) >>> 0) % 4,
+        seed,
       );
     },
     snapshot() {

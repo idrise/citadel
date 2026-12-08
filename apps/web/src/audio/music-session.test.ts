@@ -224,6 +224,35 @@ it("keeps impacts enabled with the score muted, independently updates both buses
   music.dispose();
 });
 
+it("plays the four start sounds once through effects, without replaying a frozen or stale cue", async () => {
+  const { music, engine } = fixture();
+  music.configure({ music: false, musicVolume: 0, effectsVolume: 0.8 });
+  music.setPlaying(true);
+  music.unlock();
+  await flush();
+  music.observe(frame, [], { text: "3", age: 0.02 });
+  music.observe(frame, [], { text: "3", age: 0.04 });
+  music.silence();
+  music.observe(frame, [], { text: "2", age: 0.03 });
+  music.setPlaying(true);
+  music.observe(frame, [], { text: "2", age: 0.03 });
+  music.observe(frame, [], { text: "1", age: 0.24 });
+  music.observe(frame, [], { text: "1", age: 0.02 });
+  music.observe(frame, [], { text: "GO!", age: 0 });
+  const cues = vi.mocked(engine.play).mock.calls.flatMap(([cues]) => cues);
+  expect(cues.map((cue) => [cue.voice, cue.note])).toEqual([
+    ["countdown", 64],
+    ["countdown", 67],
+    ["countdown", 69],
+    ["countdown", 69],
+  ]);
+  expect(cues.at(-1)?.notes).toEqual([69, 76, 81]);
+  music.configure({ music: true, musicVolume: 0.4, effectsVolume: 0 });
+  music.observe(frame, [], { text: "3", age: 0 });
+  expect(engine.play).toHaveBeenLastCalledWith([]);
+  music.dispose();
+});
+
 it("applies either volume immediately during the result tail while leaving the other bus audible", async () => {
   const { music, engine } = fixture();
   engine.setMix = vi.fn();

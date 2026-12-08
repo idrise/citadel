@@ -51,6 +51,17 @@ export function createFeedback(context: Tone.BaseContext, output: Tone.InputNode
         crack.triggerAttackRelease(0.025, time, cue.velocity);
         return true;
       }
+      if (cue.voice === "countdown") {
+        (cue.notes ?? [cue.note]).forEach((note, i) =>
+          synth.triggerAttackRelease(
+            hz(note),
+            cue.duration,
+            time + i * 0.023,
+            cue.velocity * (1 - i * 0.08),
+          ),
+        );
+        return true;
+      }
       if (!["success", "serve", "eliminate", "victory"].includes(cue.voice)) return false;
       const notes = cue.notes ?? [cue.note];
       if (cue.voice === "success" || cue.voice === "victory") {
