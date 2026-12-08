@@ -7,8 +7,11 @@ it.each(PHYSICS_CASES)(
   "replays %s with stable impact order independently of 30/60/144 FPS",
   (name) => {
     const baseline = replayPhysics(name, 30);
-    for (const fps of [60, 144])
-      expect(replayPhysics(name, fps).traceDigest).toBe(baseline.traceDigest);
+    for (const fps of [60, 144]) {
+      const replay = replayPhysics(name, fps);
+      expect(replay.traceDigest).toBe(baseline.traceDigest);
+      expect(replay.events).toEqual(baseline.events);
+    }
     expect(baseline.state.stats.collisionCaps).toBe(0);
     if (name.startsWith("ball-") || name === "wall-ball")
       expect(baseline.events.some((e) => e.type === "ball" && e.otherBallId !== undefined)).toBe(
@@ -59,7 +62,7 @@ it("retains reviewed impacts through four wall banks and matches the escape-enab
     readFileSync(new URL("./fixtures/physics/wall-escape-digests.json", import.meta.url), "utf8"),
   ) as { cases: { name: (typeof PHYSICS_CASES)[number]; traceDigest: string }[] };
   for (const fixture of golden.cases) {
-    const replay = replayPhysics(fixture.name),
+    const replay = replayPhysics(fixture.name, 120, true),
       banks = new Map<number, number>();
     const firstNudge = fixture.events.findIndex((event) => {
       if (event.ballId === undefined) return false;
@@ -71,10 +74,14 @@ it("retains reviewed impacts through four wall banks and matches the escape-enab
     });
     if (firstNudge < 0) expect(replay.traceDigest).toBe(fixture.traceDigest);
     else
-      // Stored JSON normalises signed zero; compare in the same representation.
-      expect(JSON.parse(JSON.stringify(replay.events.slice(0, firstNudge)))).toEqual(
-        fixture.events.slice(0, firstNudge),
-      );
+      // Compare physics fields with the historical schema and normalise signed zero.
+      expect(
+        JSON.parse(
+          JSON.stringify(replay.events.slice(0, firstNudge), (key, value: unknown) =>
+            key === "savedPiece" ? undefined : value,
+          ),
+        ),
+      ).toEqual(fixture.events.slice(0, firstNudge));
     expect(replay.traceDigest).toBe(
       updated.cases.find((item) => item.name === fixture.name)!.traceDigest,
     );

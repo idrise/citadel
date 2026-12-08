@@ -24,7 +24,6 @@ import { createEffects } from "./effects";
 import { createBallView } from "./ball-view";
 import { createArenaReflections } from "./arena-reflections";
 import { createStage } from "./stage";
-import { arcMesh } from "./arc";
 import { SEATS } from "./palette";
 import { effectsProfile, type EffectsQuality } from "./quality";
 import { createAimGuide } from "./aim-guide";
@@ -240,43 +239,14 @@ export function createArenaView(
         options.menu?.debug,
       );
       supplies.update(state, dt, options.reducedEffects, options.humanSeat, options.portrait);
-      for (const group of [
-        ...stage.rails,
-        ...stage.paddles,
-        ...stage.marks,
-        ...stage.health.flat(),
-      ])
+      for (const rail of stage.rails) rail.mesh.visible = false;
+      for (const group of [...stage.paddles, ...stage.marks, ...stage.health.flat()])
         group.visible = false;
       state.players.forEach((player) => {
         const appearance = options.actorScales?.[player.id] ?? 1;
         const home = fortress(player.id, state.arena);
-        const rail = stage.rails[player.id]!;
-        rail.position.set(home.anchor.x, 0.02, home.anchor.y);
-        rail.rotation.y = -home.direction;
-        rail.visible = alive(player) && !ending;
-        rail.scale.setScalar(appearance);
-        for (const material of Array.isArray(rail.material) ? rail.material : [rail.material]) {
-          material.opacity = options.railGain ?? 1;
-        }
-        if (Math.abs((rail.userData.halfAngle as number) - home.halfAngle) > 1e-7) {
-          const replacement = arcMesh(
-            ARENA.railRadius,
-            -home.halfAngle,
-            home.halfAngle,
-            0.045,
-            SEATS[player.id]!.colour,
-            0.035,
-            0.15,
-          );
-          rail.geometry.dispose();
-          rail.geometry = replacement.geometry;
-          rail.userData.halfAngle = home.halfAngle;
-          // The temporary mesh contributes only its geometry.
-          const materials = Array.isArray(replacement.material)
-            ? replacement.material
-            : [replacement.material];
-          materials.forEach((material) => material.dispose());
-        }
+        if (alive(player) && !ending)
+          stage.rails[player.id]!.place(state.arena, home, appearance, options.railGain ?? 1);
         const mark = stage.marks[player.id]!;
         mark.visible = alive(player);
         mark.scale.setScalar(appearance);

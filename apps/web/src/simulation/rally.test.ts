@@ -73,7 +73,7 @@ it("preserves boosted speed through actual wall and bat collisions and resets on
     pieces = state.players.map((p) => p.pieces.map((b) => b.position));
   Object.assign(ball, {
     phase: "active",
-    position: { x: 0, y: 8.75 },
+    position: { x: 0, y: ARENA.halfSize - 0.25 },
     velocity: { x: 0, y: 59.5 },
     rallyTime: 40,
     spin: 0,

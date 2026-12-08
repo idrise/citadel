@@ -114,7 +114,7 @@ it("lowers full-size posts vertically at fixed corners, hides them during the re
   const duration = state.morph!.duration;
   const update = () =>
     root.userData.update(state.arena, 0, undefined, 1 / 60, morphPosts(state.morph!));
-  stepArenaMorph(state, duration * 0.075);
+  stepArenaMorph(state, 0.08);
   update();
   posts
     .filter((post) => post.visible)
@@ -132,15 +132,15 @@ it("lowers full-size posts vertically at fixed corners, hides them during the re
         material.clippingPlanes,
       );
     });
-  stepArenaMorph(state, duration * 0.425);
+  stepArenaMorph(state, duration / 2 - 0.08);
   update();
   expect(posts.some((post) => post.visible)).toBe(false);
-  stepArenaMorph(state, duration * 0.425);
+  stepArenaMorph(state, duration / 2 - 0.12);
   update();
   expect(state.arena).toBe(state.morph!.to);
   expect(posts.filter((post) => post.visible)).toHaveLength(5);
   const target = posts.filter((post) => post.visible).map((post) => post.position.clone());
-  stepArenaMorph(state, duration * 0.05);
+  stepArenaMorph(state, 0.06);
   update();
   posts
     .filter((post) => post.visible)

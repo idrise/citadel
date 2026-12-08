@@ -58,7 +58,13 @@ for (const [count, rounds] of [
         name: /^(Next level|Retry|Play again)$/,
         exact: true,
       });
-      for (let elapsed = 0; elapsed < 240 && !(await rematch.isVisible()); elapsed += 2) {
+      const phase = page.getByLabel("Round phase", { exact: true });
+      for (
+        let elapsed = 0;
+        elapsed < 240 &&
+        ((await phase.textContent()) !== "finished" || !(await rematch.isVisible()));
+        elapsed += 2
+      ) {
         await page.clock.runFor(2000);
         if ((await page.getByLabel("Arena transition", { exact: true }).textContent()) === "moving")
           sawTransition = true;

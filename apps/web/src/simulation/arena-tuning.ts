@@ -1,5 +1,5 @@
 export const ARENA = {
-  halfSize: 9,
+  halfSize: 10,
   railRadius: 4.4,
   sectorHalfAngle: Math.PI / 4,
   paddleHalfAngle: 0.24,

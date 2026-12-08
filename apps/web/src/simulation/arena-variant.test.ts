@@ -35,7 +35,7 @@ it("gives every defender symmetric convex walls, keeping actual bats and contain
         edges = polygonEdges(arena.vertices);
       expect(arena.vertices.length).toBeLessThanOrEqual(32);
       for (const p of arena.vertices) {
-        const turn = (2 * Math.PI) / count,
+        const turn = (2 * Math.PI) / arena.count,
           rotated = {
             x: p.x * Math.cos(turn) - p.y * Math.sin(turn),
             y: p.x * Math.sin(turn) + p.y * Math.cos(turn),

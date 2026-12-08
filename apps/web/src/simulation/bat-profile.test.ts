@@ -53,7 +53,7 @@ it.each(["standard", "shallow", "deep"] as const)(
                   );
                 for (const edge of edges)
                   expect(dot(sub(point, edge.start), edge.normal)).toBeGreaterThanOrEqual(
-                    ARENA.paddleThickness / 2 + (arena.batWallGap ?? 0.015) - 1e-6,
+                    ARENA.paddleThickness / 2 + 0.015 - 1e-6,
                   );
               }
           }

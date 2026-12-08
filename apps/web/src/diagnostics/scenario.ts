@@ -17,7 +17,7 @@ export function createScenario(config: Scenario) {
   let state: MatchState;
   let ticks = 0;
   let cycle = 0;
-  let eliminated = -1;
+  let firstEliminated = config.seats;
   const reset = () => {
     state = createMatch(BENCHMARK_SEED, config.seats, 3, BENCHMARK_SUPPLY_SEED);
     state.arena = createArena(config.seats, undefined, 0, 1, config.shape);
@@ -29,11 +29,14 @@ export function createScenario(config: Scenario) {
     state.phase = "playing";
     state.countdown = 0;
     state.elapsed = config.workload === "sixteen" ? 60 : 0;
-    state.balls = Array.from({ length: config.workload === "sixteen" ? 16 : 4 }, (_, i) =>
-      readyBall(state, i % config.seats, i),
-    );
+    state.balls = Array.from({ length: config.workload === "sixteen" ? 16 : 4 }, (_, i) => {
+      const ball = readyBall(state, i % config.seats, i);
+      // Space out each defender's initial serves while bringing all sixteen balls into play.
+      if (config.workload === "sixteen") ball.age = -Math.floor(i / config.seats) * 0.2;
+      return ball;
+    });
     state.nextBallId = state.balls.length;
-    eliminated = -1;
+    firstEliminated = config.seats;
     cycle++;
   };
   reset();
@@ -50,10 +53,15 @@ export function createScenario(config: Scenario) {
     step() {
       const localTick = ticks % (24 * 120);
       if (ticks && localTick === 0) reset();
-      if (config.workload === "morph" && localTick === 12 * 120 && config.seats > 2) {
-        eliminated = config.seats - 1;
-        state.players[eliminated]!.health.fill(false);
-        state.eliminations.push({ seat: eliminated, elapsed: state.elapsed });
+      if (
+        config.workload === "morph" &&
+        config.seats > 2 &&
+        (localTick === 12 * 120 || (config.seats === 4 && localTick === 14 * 120))
+      ) {
+        // The four-seat workload holds on the square for two seconds after its first elimination.
+        const seat = --firstEliminated;
+        state.players[seat]!.health.fill(false);
+        state.eliminations.push({ seat, elapsed: state.elapsed });
       }
       state = stepMatch(state, IDLE_INTENT, {
         ...DEFAULT_OPTIONS,
@@ -64,7 +72,7 @@ export function createScenario(config: Scenario) {
       });
       // Restore damaged bodies after the production collision path; preserve the authored elimination.
       state.players.forEach((player) => {
-        if (player.id !== eliminated && !player.health.every(Boolean)) {
+        if (player.id < firstEliminated && !player.health.every(Boolean)) {
           player.health.fill(true);
           player.pieces = createPieceBodies(player.id, state.arena, player.health.length);
         }

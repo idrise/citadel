@@ -14,15 +14,16 @@ import { ARENA } from "./arena-tuning";
 import { fitDefenceLimits } from "./defence-limits";
 import { BAT_PROFILES, profileHalfAngle, type BatProfile } from "./bat-profile";
 export { ARENA, FIXED_DT, MAX_BALLS } from "./arena-tuning";
-export const TRIANGLE_FORTRESS_INSET = 2.6;
-export const TRIANGLE_BAT_WALL_GAP = 0.015;
+export function arenaSeatCount(players: PlayerCount): ArenaGeometry["count"] {
+  return players === 3 ? 4 : players;
+}
+
 export interface ArenaGeometry {
-  count: PlayerCount;
+  /** Board capacity includes the vacant corner of a square with three players. */
+  count: Exclude<PlayerCount, 3>;
   variant?: ArenaShape;
   batHalfAngle?: number;
   batProfile?: BatProfile;
-  /** Skin clearance at every legal bat pose. */
-  batWallGap?: number;
   vertices: Vec2[];
   fortresses: Fortress[];
 }
@@ -35,32 +36,25 @@ export interface Fortress {
   pieces: Vec2[];
 }
 
-/** Keep the original square exact; other layouts share the same rail and piece dimensions. */
+/** Board dimensions vary by capacity and shape. Defenders share the same rail and piece dimensions. */
 export function createArena(
-  count: PlayerCount = 4,
-  ids: number[] = Array.from({ length: count }, (_, i) => i),
+  players: PlayerCount = 4,
+  ids: number[] = Array.from({ length: players }, (_, i) => i),
   rotation = 0,
   batScale = 1,
   variant: ArenaShape = "classic",
   batProfile: BatProfile = "standard",
 ): ArenaGeometry {
-  if (!isPlayerCount(count) || ids.length !== count || new Set(ids).size !== count)
+  if (!isPlayerCount(players) || ids.length !== players || new Set(ids).size !== players)
     throw new Error("Arena needs 2–16 distinct seats");
+  const count = arenaSeatCount(players);
   const rotate = (point: Vec2): Vec2 => ({
     x: point.x * Math.cos(rotation) - point.y * Math.sin(rotation),
     y: point.x * Math.sin(rotation) + point.y * Math.cos(rotation),
   });
   const size =
-    (count === 3 ? 1.3 : count === 2 ? 1.15 : 1) *
-    (variant === "compact" ? 0.9 : variant === "spacious" ? 1.12 : 1);
-  const radius =
-    (count === 3
-      ? 13
-      : count === 4
-        ? Math.sqrt(162)
-        : count === 5
-          ? 14
-          : 15 + Math.max(0, count - 6) * 1.1) * size;
+    (count === 2 ? 1.15 : 1) * (variant === "compact" ? 0.9 : variant === "spacious" ? 1.12 : 1);
+  const radius = (count === 5 ? 14 : 15 + Math.max(0, count - 6) * 1.1) * size;
   const anchors =
     count === 2
       ? [
@@ -72,12 +66,12 @@ export function createArena(
             return rotate(
               scale(
                 [
-                  { x: -9, y: 9 },
-                  { x: 9, y: 9 },
-                  { x: 9, y: -9 },
-                  { x: -9, y: -9 },
+                  { x: -1, y: 1 },
+                  { x: 1, y: 1 },
+                  { x: 1, y: -1 },
+                  { x: -1, y: -1 },
                 ][i]!,
-                size,
+                ARENA.halfSize * size,
               ),
             );
           const angle = (Math.PI * 3) / 4 - (i * Math.PI * 2) / count;
@@ -93,23 +87,15 @@ export function createArena(
         ].map((p) => rotate(scale(p, size)))
       : anchors.map((p) => ({ ...p }));
   const halfAngle = count === 2 ? Math.PI / 2 : Math.PI / 2 - Math.PI / count;
-  const fortresses = anchors.map((corner, index) => {
-    // The wall stays at the triangle tip; move the whole defence into its wider interior.
-    const anchor =
-      count === 3 ? scale(corner, (radius - TRIANGLE_FORTRESS_INSET) / radius) : corner;
+  const fortresses = ids.map((id, index) => {
+    const anchor = anchors[index]!;
     const direction = Math.atan2(-anchor.y, -anchor.x);
-    const pieceAnchor = count === 3 ? add(anchor, scale(unit(direction), 0.6)) : anchor;
     return {
-      id: ids[index]!,
+      id,
       anchor,
       direction,
       halfAngle,
-      pieces: healthFormation(
-        pieceAnchor,
-        direction,
-        ARENA.legacyFormationPieces,
-        ARENA.pieceRadius,
-      ),
+      pieces: healthFormation(anchor, direction, ARENA.legacyFormationPieces, ARENA.pieceRadius),
     };
   });
   return fitDefenceLimits({
@@ -117,7 +103,6 @@ export function createArena(
     vertices: arenaVariant(vertices, count, variant),
     ...(variant === "classic" ? {} : { variant }),
     fortresses,
-    ...(count === 3 ? { batWallGap: TRIANGLE_BAT_WALL_GAP } : {}),
     ...(batProfile === "standard" ? {} : { batProfile }),
     ...(batScale === 1 && batProfile === "standard"
       ? {}

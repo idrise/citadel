@@ -8,6 +8,7 @@ import {
 } from "../simulation/arena";
 import { createFeatureEdges } from "./feature-edges";
 import { arcMesh } from "./arc";
+import { createDefenceRail } from "./defence-rail";
 import { createArenaBase } from "./base";
 import { createHealthFactory } from "./health-piece";
 import { SUPPLIES } from "../simulation/supplies";
@@ -17,30 +18,17 @@ export function createStage(humanSeat = 0, initial: ArenaGeometry = SQUARE_ARENA
   const root = new Group();
   const base = createArenaBase(humanSeat, initial);
   root.add(base);
-  const rails: Mesh[] = [],
+  const rails: ReturnType<typeof createDefenceRail>[] = [],
     marks: Mesh[] = [];
   const paddles: Mesh[] = [];
   const health: Group[][] = [];
   const healthProtection: ((amount: number) => void)[] = [];
   for (const seat of initial.fortresses) {
     const { colour, sides } = SEATS[seat.id]!;
-    const rail = arcMesh(
-      ARENA.railRadius,
-      -seat.halfAngle,
-      seat.halfAngle,
-      0.045,
-      colour,
-      0.035,
-      0.15,
-    );
-    for (const material of Array.isArray(rail.material) ? rail.material : [rail.material])
-      material.transparent = true;
-    rail.userData.halfAngle = seat.halfAngle;
-    rail.name = `defence-rail-${seat.id}`;
-    rail.position.set(seat.anchor.x, 0.02, seat.anchor.y);
-    rail.rotation.y = -seat.direction;
+    const rail = createDefenceRail(colour);
+    rail.mesh.name = "defence-rail-" + seat.id;
     rails.push(rail);
-    root.add(rail);
+    root.add(rail.mesh);
     const paddle = arcMesh(
       batRadius(initial),
       -batHalfAngle(initial),

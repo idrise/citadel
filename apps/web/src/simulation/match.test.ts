@@ -164,7 +164,7 @@ describe("match rules", () => {
       seat: 2,
       age: 0,
       slowSeat: null,
-      position: { x: -8.7, y: 8.7 },
+      position: { x: -ARENA.halfSize + 0.3, y: ARENA.halfSize - 0.3 },
       velocity: { x: -30, y: 30 },
     };
     const next = stepMatch(state);

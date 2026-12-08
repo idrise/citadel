@@ -1,7 +1,8 @@
 import { carrySupplies } from "./supplies";
-import { arenaTransition, morphPosts } from "./arena-transition";
+import { arenaMorphDuration, arenaMorphPhase, morphPosts } from "./arena-transition";
 import {
   ARENA,
+  arenaSeatCount,
   batRadius,
   batHalfAngle,
   createArena,
@@ -19,9 +20,10 @@ import { add, angleDifference, length, scale, sub } from "./vector";
 export function beginArenaMorph(state: MatchState): void {
   if (!state.eliminations.length) return;
   const survivors = state.players.filter(alive).map((player) => player.id);
-  if (survivors.length < 2 || (state.morph?.to.count ?? state.arena.count) === survivors.length)
-    return;
+  if (survivors.length < 2) return;
   const count = survivors.length as PlayerCount;
+  // Leave a corner vacant with three survivors, including during a morph to the square.
+  if ((state.morph?.to.count ?? state.arena.count) === arenaSeatCount(count)) return;
   const batScale =
     state.difficulty?.batScale ??
     (state.arena.batProfile
@@ -65,14 +67,12 @@ export function beginArenaMorph(state: MatchState): void {
       length(sub(fortress(id, target).anchor, fortress(id, state.arena).anchor)),
     ),
   );
-  // Reuse the remaining time. Only a large retarget may extend it enough to keep
-  // eased fortress translation at or below six units/s (ball speed remains 24).
-  const duration = Math.max(
-    travel / 2.2,
-    state.morph ? Math.max(0.8, state.morph.duration - state.morph.elapsed) : 2.8,
-  );
+  const previous = state.morph;
+  const postSource = previous ? morphPosts(previous) : undefined;
+  const timeBudget = previous ? Math.max(0.8, previous.duration - previous.elapsed) : 2.4;
+  const duration = arenaMorphDuration(travel, timeBudget, postSource?.lift ?? 1);
   state.morph = {
-    ...(state.morph ? { postSource: morphPosts(state.morph) } : {}),
+    ...(postSource ? { postSource } : {}),
     from: state.arena,
     to: target,
     outline: matchOutlines(state.arena.vertices, target.vertices),
@@ -86,13 +86,6 @@ function interpolate(morph: ArenaMorph, amount: number): ArenaGeometry {
   return fitDefenceLimits({
     ...from,
     count: to.count,
-    ...(from.batWallGap !== undefined || to.batWallGap !== undefined
-      ? {
-          batWallGap:
-            (from.batWallGap ?? 0.015) +
-            ((to.batWallGap ?? 0.015) - (from.batWallGap ?? 0.015)) * amount,
-        }
-      : {}),
     vertices: blendOutline(morph.outline, amount),
     fortresses: from.fortresses.map((before) => {
       const after = fortress(before.id, to);
@@ -110,7 +103,8 @@ export function stepArenaMorph(state: MatchState, dt: number): void {
   const morph = state.morph;
   if (!morph) return;
   const elapsed = Math.min(morph.duration, morph.elapsed + dt);
-  const eased = arenaTransition(elapsed / morph.duration).shape;
+  const nextMorph = { ...morph, elapsed };
+  const eased = arenaMorphPhase(nextMorph).shape;
   const before = state.arena;
   const after = eased === 0 ? morph.from : eased === 1 ? morph.to : interpolate(morph, eased);
   for (const player of state.players) {
@@ -146,5 +140,5 @@ export function stepArenaMorph(state: MatchState, dt: number): void {
   }
   carrySupplies(state, before, after);
   state.arena = after;
-  state.morph = elapsed >= morph.duration ? null : { ...morph, elapsed };
+  state.morph = elapsed >= morph.duration ? null : nextMorph;
 }

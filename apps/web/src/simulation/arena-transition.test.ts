@@ -42,16 +42,18 @@ it("has zero outline velocity and acceleration at both mechanical stops", () => 
 
 it("holds authoritative walls and actors during the post phases and bounds speed after rapid retargets", () => {
   const state = createMatch(4, 6);
-  for (const id of [5, 3, 1]) {
-    state.players[id]!.health.fill(false);
-    state.eliminations.push({ seat: id, elapsed: 0 });
+  for (const eliminated of [[5], [3], [1, 4]]) {
+    for (const id of eliminated) {
+      state.players[id]!.health.fill(false);
+      state.eliminations.push({ seat: id, elapsed: 0 });
+    }
     const source = state.arena;
     const sourcePosts = state.morph
       ? morphPosts(state.morph)
       : { vertices: source.vertices, lift: 1 };
     beginArenaMorph(state);
     expect(morphPosts(state.morph!)).toEqual(sourcePosts);
-    stepArenaMorph(state, state.morph!.duration * 0.1);
+    stepArenaMorph(state, 0.08 * sourcePosts.lift);
     expect(state.arena).toBe(source);
     for (let i = 0; i < 45; i++) {
       const before = state.arena;
@@ -64,10 +66,44 @@ it("holds authoritative walls and actors during the post phases and bounds speed
     }
   }
   const morph = state.morph!;
-  stepArenaMorph(state, morph.duration * 0.86 - morph.elapsed);
+  stepArenaMorph(state, morph.duration - 0.12 - morph.elapsed);
   expect(state.arena).toBe(morph.to);
   expect(morphPosts(state.morph!).lift).toBeGreaterThan(0);
   stepArenaMorph(state, morph.duration);
   expect(state.arena).toBe(morph.to);
   expect(state.morph).toBeNull();
+});
+
+it("limits the stationary retraction to 160 ms even when adjacent survivors have a long move", () => {
+  const state = createMatch(4, 4);
+  const square = state.arena;
+  for (const id of [2, 3]) {
+    state.players[id]!.health.fill(false);
+    state.eliminations.push({ seat: id, elapsed: 0 });
+  }
+  beginArenaMorph(state);
+  expect(state.morph!.duration).toBeGreaterThan(3);
+  stepArenaMorph(state, 0.15);
+  expect(state.arena).toBe(square);
+  stepArenaMorph(state, 0.02);
+  expect(state.arena).not.toBe(square);
+  expect(morphPosts(state.morph!).lift).toBe(0);
+});
+
+it("starts a retarget's reshape immediately when the old posts are already underground", () => {
+  const state = createMatch(4, 6);
+  state.players[5]!.health.fill(false);
+  state.eliminations.push({ seat: 5, elapsed: 0 });
+  beginArenaMorph(state);
+  stepArenaMorph(state, 0.6);
+  expect(morphPosts(state.morph!).lift).toBe(0);
+
+  state.players[3]!.health.fill(false);
+  state.eliminations.push({ seat: 3, elapsed: 0.6 });
+  const before = state.arena;
+  beginArenaMorph(state);
+  expect(state.arena).toBe(before);
+  stepArenaMorph(state, FIXED_DT);
+  expect(state.arena).not.toBe(before);
+  expect(morphPosts(state.morph!).lift).toBe(0);
 });

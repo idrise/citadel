@@ -23,7 +23,7 @@ try {
   assert.deepEqual(held, first);
   assert.equal(await page.locator("#play").textContent(), "Replay");
   const samples = [];
-  for (const name of ["3-2", "victory", "next"]) {
+  for (const name of ["4-3", "4-2", "victory", "next"]) {
     await page.locator(`[data-scenario="${name}"]`).click();
     assert.equal(await canvas.evaluate((node) => node === document.querySelector("canvas")), true);
     const preparing = await page.evaluate(() => window.__morphStudio.snapshot);

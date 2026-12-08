@@ -2,8 +2,9 @@ import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { installVirtualBrowserControls } from "../tests/virtual-input.ts";
 const origin = process.argv[2] ?? "http://localhost:5177",
-  directory = "artifacts/reviews/m09/triangle-rally";
+  directory = "artifacts/reviews/arena-rally";
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ channel: "chromium" });
 try {
@@ -11,52 +12,40 @@ try {
     errors = [],
     poses = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("**/__triangle-rally", (r) =>
+  await page.addInitScript(installVirtualBrowserControls);
+  await page.route("**/__arena-rally", (r) =>
     r.fulfill({
       contentType: "text/html",
       body: '<link rel="stylesheet" href="/src/app/styles.css?direct"><div id="review"></div>',
     }),
   );
-  await page.goto(`${origin}/__triangle-rally`);
-  for (const count of [2, 3, 4, 6])
-    for (const before of count === 3 ? [true, false] : [false]) {
-      await page.evaluate(
-        async ({ path, count, before }) => {
-          window.triangleReview?.dispose();
-          const { triangleClearanceReview } = await import(`/@fs${path}`);
-          window.triangleReview = triangleClearanceReview(
-            document.getElementById("review"),
-            count,
-            before,
-          );
-        },
-        {
-          path: fileURLToPath(new URL("./triangle-rally-review.ts", import.meta.url)),
-          count,
-          before,
-        },
-      );
-      poses.push(await page.evaluate(() => window.triangleReview.summary()));
-      for (const side of [0, 1]) {
-        await page.evaluate((side) => window.triangleReview.render(side), side);
-        await page.screenshot({
-          path: `${directory}/${count}-${before ? "before" : "after"}-${side}.png`,
-        });
-      }
+  await page.goto(`${origin}/__arena-rally`);
+  const fixture = fileURLToPath(new URL("./arena-rally-review.ts", import.meta.url));
+  for (const count of [2, 3, 4, 6]) {
+    await page.evaluate(
+      async ({ path, count }) => {
+        window.arenaReview?.dispose();
+        const { batClearanceReview } = await import(`/@fs${path}`);
+        window.arenaReview = batClearanceReview(document.getElementById("review"), count);
+      },
+      { path: fixture, count },
+    );
+    poses.push(await page.evaluate(() => window.arenaReview.summary()));
+    for (const side of [0, 1]) {
+      await page.evaluate((side) => window.arenaReview.render(side), side);
+      await page.screenshot({ path: `${directory}/${count}-${side}.png` });
     }
-  await page.evaluate(
-    async (path) => {
-      window.triangleReview?.dispose();
-      const { naturalRallyReview } = await import(`/@fs${path}`);
-      window.triangleReview = naturalRallyReview(document.getElementById("review"));
-    },
-    fileURLToPath(new URL("./triangle-rally-review.ts", import.meta.url)),
-  );
+  }
+  await page.evaluate(async (path) => {
+    window.arenaReview?.dispose();
+    const { naturalRallyReview } = await import(`/@fs${path}`);
+    window.arenaReview = naturalRallyReview(document.getElementById("review"));
+  }, fixture);
   const samples = [],
     scores = [];
   let maximum = 0;
   for (let second = 1; second <= 80; second++) {
-    const result = await page.evaluate((second) => window.triangleReview.advance(second), second);
+    const result = await page.evaluate((second) => window.arenaReview.advance(second), second);
     samples.push(result.sample);
     scores.push(...result.scores);
     maximum = Math.max(maximum, ...result.sample.balls.map((b) => b.speed));
@@ -73,15 +62,12 @@ try {
         s.balls.some((b) => b.phase === "ready" && b.rallyTime === 0 && b.speed === 0),
     ),
   );
-  await page.evaluate(
-    async (path) => {
-      window.triangleReview.dispose();
-      const { naturalRallyReview } = await import(`/@fs${path}`);
-      window.triangleReview = naturalRallyReview(document.getElementById("review"));
-      window.triangleReview.advance(14);
-    },
-    fileURLToPath(new URL("./triangle-rally-review.ts", import.meta.url)),
-  );
+  await page.evaluate(async (path) => {
+    window.arenaReview.dispose();
+    const { naturalRallyReview } = await import(`/@fs${path}`);
+    window.arenaReview = naturalRallyReview(document.getElementById("review"));
+    window.arenaReview.advance(14);
+  }, fixture);
   const movie = await page.evaluate(async () => {
     const recorder = new MediaRecorder(document.querySelector("canvas").captureStream(30), {
         mimeType: "video/webm;codecs=vp9",
@@ -91,7 +77,7 @@ try {
     recorder.ondataavailable = (event) => chunks.push(event.data);
     recorder.start();
     for (let frame = 0; frame <= 240; frame++) {
-      window.triangleReview.advance(14 + frame / 30);
+      window.arenaReview.advance(14 + frame / 30);
       await new Promise((resolve) => setTimeout(resolve, 1000 / 30));
     }
     await new Promise((resolve) => {
@@ -105,7 +91,7 @@ try {
     return btoa(binary);
   });
   await writeFile(`${directory}/natural-rally.webm`, Buffer.from(movie, "base64"));
-  await page.evaluate(() => window.triangleReview.dispose());
+  await page.evaluate(() => window.arenaReview.dispose());
   await writeFile(
     `${directory}/report.json`,
     JSON.stringify({ poses, samples, scores, maximum, errors }, null, 2) + "\n",

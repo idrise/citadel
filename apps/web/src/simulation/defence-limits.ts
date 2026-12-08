@@ -23,15 +23,12 @@ export function fitDefenceLimits(arena: ArenaGeometry): ArenaGeometry {
           const distance =
             dot(sub(centre, edge.start), edge.normal) +
             radius * Math.min(...samples.map((delta) => dot(unit(angle + delta), edge.normal)));
-          return distance >= ARENA.paddleThickness / 2 + (arena.batWallGap ?? 0.015);
+          return distance >= ARENA.paddleThickness / 2 + 0.015;
         });
       };
       const extent = (side: number) => {
         let low = 0,
-          // Inset triangle anchors are no longer at the polygon tip: the old
-          // corner sector ends before the bat reaches a wall. Fit the surface
-          // across the inward half-plane while retaining the same rail/anchor.
-          high = arena.count === 3 ? Math.PI / 2 : home.halfAngle;
+          high = home.halfAngle;
         for (let i = 0; i < 18; i++) {
           const mid = (low + high) / 2;
           if (safe(mid * side)) low = mid;

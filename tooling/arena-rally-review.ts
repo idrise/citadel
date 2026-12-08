@@ -1,36 +1,18 @@
 import { createViewport } from "../apps/web/src/rendering/viewport";
 import { createMatch, stepMatch } from "../apps/web/src/simulation/match";
-import { createArena, fortress, type PlayerCount } from "../apps/web/src/simulation/arena";
-import { createPieceBodies } from "../apps/web/src/simulation/health";
-import { fitDefenceLimits } from "../apps/web/src/simulation/defence-limits";
+import { fortress, type PlayerCount } from "../apps/web/src/simulation/arena";
 import { levelDifficulty } from "../apps/web/src/simulation/difficulty";
 import { DEFAULT_OPTIONS } from "../apps/web/src/simulation/types";
 
-/** Authored pose for comparing usable triangle bat travel; wall vertices are identical. */
-export function triangleClearanceReview(
+/** Authored poses show both ends of the bat rail. */
+export function batClearanceReview(
   container: HTMLElement,
   count: PlayerCount,
-  before = false,
   width = 1280,
   height = 900,
 ) {
   container.style.cssText = `width:${width}px;height:${height}px;position:relative`;
   const state = createMatch(1, count, 3, 1, levelDifficulty(1));
-  if (before && count === 3) {
-    const original = createArena(3, undefined, 0, 1.35);
-    const fitted = fitDefenceLimits({
-      ...original,
-      count: 4,
-      fortresses: original.fortresses.map((home, index) => ({
-        ...home,
-        anchor: { ...original.vertices[index]! },
-      })),
-    });
-    state.arena = { ...fitted, count: 3 };
-    state.players.forEach((p) => {
-      p.pieces = createPieceBodies(p.id, state.arena, 3);
-    });
-  }
   state.phase = "playing";
   state.balls = [];
   const viewport = createViewport(container, 0, state.arena);
@@ -52,7 +34,7 @@ export function triangleClearanceReview(
     render,
     summary: () => ({
       count,
-      before,
+      board: state.arena.count,
       vertices: state.arena.vertices,
       fortresses: state.arena.fortresses.map((f) => ({
         id: f.id,

@@ -20,7 +20,6 @@ export function renderRetryGapReview(
   if (mode === "previous" && count === 3) {
     state.arena = fitDefenceLimits({
       ...state.arena,
-      batWallGap: 0.015,
       fortresses: state.arena.fortresses.map((home, index) => ({
         ...home,
         anchor: {
@@ -60,7 +59,7 @@ export function renderRetryGapReview(
       mode,
       inset:
         13 - Math.hypot(state.arena.fortresses[0]!.anchor.x, state.arena.fortresses[0]!.anchor.y),
-      gap: state.arena.batWallGap ?? 0.015,
+      gap: 0.015,
     }),
     dispose: () => view.dispose(),
   };

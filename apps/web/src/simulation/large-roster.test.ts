@@ -42,7 +42,7 @@ it("keeps all five symmetric convex families, containers and the full bat surfac
       expect(arena.vertices.length).toBeLessThanOrEqual(32);
       expect(arena.fortresses).toHaveLength(count);
       for (const vertex of arena.vertices) {
-        const angle = (2 * Math.PI) / count,
+        const angle = (2 * Math.PI) / arena.count,
           rotated = {
             x: vertex.x * Math.cos(angle) - vertex.y * Math.sin(angle),
             y: vertex.x * Math.sin(angle) + vertex.y * Math.cos(angle),

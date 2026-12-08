@@ -2,10 +2,11 @@ import { createFixedClock } from "../session/fixed-clock";
 import { expect, it } from "vite-plus/test";
 import { ARENA, FIXED_DT, createArena, fortress, type PlayerCount } from "./arena";
 import { beginArenaMorph, stepArenaMorph } from "./arena-morph";
+import { levelDifficulty } from "./difficulty";
 import { createMatch, stepMatch } from "./match";
 import { damagePiece } from "./serving";
 import { carryPoint, polygonEdges } from "./polygon";
-import { DEFAULT_OPTIONS, IDLE_INTENT } from "./types";
+import { alive, DEFAULT_OPTIONS, IDLE_INTENT } from "./types";
 import { angleDifference, dot, length, scale, sub, unit } from "./vector";
 
 function eliminate(state: ReturnType<typeof createMatch>, id: number) {
@@ -14,7 +15,7 @@ function eliminate(state: ReturnType<typeof createMatch>, id: number) {
   player.health[0] = true;
   damagePiece(state, state.balls[0]!, id, 0);
 }
-it.each([3, 4, 5, 6] as const)(
+it.each([3, 5, 6] as const)(
   "smoothly changes %s seats to the next topology, retaining health, identity and relative bat control",
   (count) => {
     const state = createMatch(21, count);
@@ -25,7 +26,7 @@ it.each([3, 4, 5, 6] as const)(
     const health = state.players.map((p) => [...p.health]),
       before = structuredClone(state);
     beginArenaMorph(state);
-    expect(state.morph!.duration).toBeGreaterThanOrEqual(2.8);
+    expect(state.morph!.duration).toBeGreaterThanOrEqual(2.4);
     // Larger final arenas may need longer to retain the bounded defender speed.
     expect(state.morph!.duration).toBeLessThan(8);
     expect(state.arena).toEqual(before.arena);
@@ -54,6 +55,116 @@ it.each([3, 4, 5, 6] as const)(
     expect(maxTravel).toBeLessThanOrEqual(6.01);
   },
 );
+
+it.each([
+  { variant: "classic", first: 1 },
+  { variant: "rounded", first: 3 },
+] as const)(
+  "keeps three survivors in their original $variant corners before moving directly to a rectangle",
+  ({ variant, first }) => {
+    let state = createMatch(21, 4);
+    state.arena = createArena(4, undefined, 0, 1, variant);
+    state.phase = "playing";
+    const square = state.arena;
+    const heldAngle = fortress(0, square).direction + 0.12;
+    state.players[0]!.angle = heldAngle;
+    eliminate(state, first);
+    state = stepMatch(state, { ...IDLE_INTENT, targetAngle: heldAngle });
+    expect(state.players.filter(alive)).toHaveLength(3);
+    expect(state.arena).toBe(square);
+    expect(state.morph).toBeNull();
+    expect(state.players[0]!.angle).toBeCloseTo(heldAngle);
+
+    eliminate(state, 2);
+    state = stepMatch(state, { ...IDLE_INTENT, targetAngle: heldAngle });
+    const morph = state.morph!;
+    expect(state.players.filter(alive)).toHaveLength(2);
+    expect(morph.from).toBe(square);
+    expect(morph.to.count).toBe(2);
+    expect(morph.to.variant).toBe(square.variant);
+    for (let i = 0; i < 2400 && state.morph; i++) {
+      stepArenaMorph(state, FIXED_DT);
+      expect([4, 2]).toContain(state.arena.count);
+      expect(
+        angleDifference(state.players[0]!.angle, fortress(0, state.arena).direction),
+      ).toBeCloseTo(0.12);
+    }
+    expect(state.morph).toBeNull();
+    expect(state.arena).toBe(morph.to);
+    const [a, b] = state.players.filter(alive).map((p) => fortress(p.id, state.arena).anchor);
+    expect(a!.x).toBeCloseTo(-b!.x);
+    expect(a!.y).toBeCloseTo(-b!.y);
+  },
+);
+
+it("keeps an in-flight square as the target when a third survivor is left", () => {
+  const state = createMatch(21, 5);
+  eliminate(state, 4);
+  beginArenaMorph(state);
+  stepArenaMorph(state, 1);
+  const morph = state.morph!;
+  expect(morph.to.count).toBe(4);
+
+  eliminate(state, 1);
+  beginArenaMorph(state);
+  expect(state.morph).toBe(morph);
+  stepArenaMorph(state, morph.duration);
+  expect(state.arena).toBe(morph.to);
+  expect(state.players.filter(alive).map((p) => p.id)).toEqual([0, 2, 3]);
+});
+
+it("targets the square when two eliminations leave three survivors on a larger board", () => {
+  const state = createMatch(21, 5);
+  eliminate(state, 1);
+  eliminate(state, 3);
+  beginArenaMorph(state);
+  const morph = state.morph!;
+  expect(morph.from.count).toBe(5);
+  expect(morph.to.count).toBe(4);
+  stepArenaMorph(state, morph.duration);
+  expect(state.arena.vertices).toHaveLength(4);
+  const survivors = state.players.filter(alive).map((p) => fortress(p.id, state.arena));
+  expect(survivors.map((home) => home.id)).toEqual([0, 2, 4]);
+  for (const home of survivors) expect(state.arena.vertices).toContainEqual(home.anchor);
+  expect(new Set(survivors.map((home) => home.anchor)).size).toBe(3);
+});
+
+it("keeps the four-seat board at three survivors throughout the authored ladder", () => {
+  for (let level = 1; level <= 100; level++) {
+    const rules = levelDifficulty(level);
+    if (rules.playerCount === 2) continue;
+    const state = createMatch(33, rules.playerCount, ARENA.startingPieces, 33, rules);
+    state.phase = "playing";
+    for (let seat = rules.playerCount - 1; seat >= 4; seat--) eliminate(state, seat);
+    beginArenaMorph(state);
+    const pendingSquare = state.morph;
+    const square = pendingSquare?.to ?? state.arena;
+    expect(square.count, `Level ${level}`).toBe(4);
+    expect(square.vertices).toHaveLength(
+      createArena(4, undefined, 0, rules.batScale, rules.arenaShape, rules.batProfile).vertices
+        .length,
+    );
+
+    // A further elimination can happen while the square is still forming.
+    if (pendingSquare) stepArenaMorph(state, pendingSquare.duration / 2);
+    const beforeElimination = state.morph;
+    eliminate(state, 3);
+    beginArenaMorph(state);
+    expect(state.morph, `Level ${level}`).toBe(beforeElimination);
+    if (pendingSquare) {
+      expect(state.morph?.to).toBe(square);
+      stepArenaMorph(state, pendingSquare.duration);
+    }
+    expect(state.arena, `Level ${level}`).toBe(square);
+    expect(state.morph).toBeNull();
+
+    eliminate(state, 2);
+    beginArenaMorph(state);
+    expect(state.morph?.from).toBe(square);
+    expect(state.morph?.to.count).toBe(2);
+  }
+});
+
 it("retargets a second elimination during a morph without snapping, losing a ready ball, or changing live ball velocity/spin", () => {
   const state = createMatch(12, 6);
   state.phase = "playing";
@@ -89,6 +200,7 @@ it("uses the same deterministic transition at each tick without mutating its inp
   let state = createMatch(4, 4);
   state.phase = "playing";
   eliminate(state, 1);
+  eliminate(state, 2);
   const frozen = structuredClone(state);
   const options = { ...DEFAULT_OPTIONS, humanSeat: -1 };
   let replay = structuredClone(state);
@@ -122,6 +234,7 @@ it("transports a held human target through the current tick's geometry before ap
   let state = createMatch(12, 4);
   state.phase = "playing";
   eliminate(state, 1);
+  eliminate(state, 3);
   beginArenaMorph(state);
   stepArenaMorph(state, 2);
   const id = 2,
@@ -203,7 +316,7 @@ it("catches up with rapid deaths on the existing transition window instead of re
   eliminate(state, 5);
   beginArenaMorph(state);
   const first = state.morph!;
-  expect(first.duration).toBeCloseTo(2.8);
+  expect(first.duration).toBeCloseTo(2.4);
   stepArenaMorph(state, 1);
   eliminate(state, 3);
   beginArenaMorph(state);

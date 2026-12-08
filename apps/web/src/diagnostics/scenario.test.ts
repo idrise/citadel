@@ -42,14 +42,19 @@ it.each([2, 3, 4, 6] as const)(
   },
 );
 it(
-  "triggers the authored morph and then resets the original shape and roster",
+  "holds the square with three survivors, morphs to two and resets the original roster",
   { tags: ["soak"] },
   () => {
     const fixture = createScenario({ seats: 4, shape: "rounded", workload: "morph" });
     for (let i = 0; i < 1441; i++) fixture.step();
     expect(fixture.state.players.filter(alive)).toHaveLength(3);
-    expect(fixture.state.morph?.to.count).toBe(3);
-    for (let i = 0; i < 1440; i++) fixture.step();
+    expect(fixture.state.morph).toBeNull();
+    const square = fixture.state.arena;
+    while (fixture.ticks < 1681) fixture.step();
+    expect(fixture.state.players.filter(alive)).toHaveLength(2);
+    expect(fixture.state.morph?.from).toBe(square);
+    expect(fixture.state.morph?.to.count).toBe(2);
+    while (fixture.ticks < 2881) fixture.step();
     expect(fixture.cycles).toBe(2);
     expect(fixture.state.players.filter(alive)).toHaveLength(4);
     expect(fixture.state.arena.variant).toBe("rounded");

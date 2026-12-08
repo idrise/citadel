@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { installVirtualBrowserControls } from "../tests/virtual-input.ts";
 
-const directory = "artifacts/reviews/morph-studio";
+const directory = process.argv[3] ?? "artifacts/reviews/morph-studio";
 const origin = process.argv[2] ?? "http://127.0.0.1:5177";
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ channel: "chromium" });
@@ -25,7 +25,7 @@ try {
     await page.waitForFunction(() => window.__morphStudio);
     for (const profile of ["classic", "rounded"]) {
       await page.selectOption("#shape", profile);
-      for (const scenario of ["6-5", "4-3", "3-2", "title", "victory", "next"]) {
+      for (const scenario of ["6-5", "4-3", "4-2", "title", "victory", "next"]) {
         await page.evaluate((name) => window.__morphStudio.load(name), scenario);
         for (const progress of [0, 0.1, 0.5, 0.9, 1]) {
           await page.evaluate((progress) => {
@@ -37,10 +37,19 @@ try {
           }, progress);
           const sample = await page.evaluate(() => window.__morphStudio.snapshot);
           assert(Math.abs(sample.elapsed / sample.duration - progress) < 1e-6);
+          if (scenario === "4-3") {
+            assert.equal(sample.board, 4);
+            assert.equal(sample.survivors, 3);
+            assert.equal(sample.morph, false);
+          } else if (scenario === "4-2") {
+            assert.equal(sample.board, sample.elapsed <= 0.16 ? 4 : 2);
+            assert.equal(sample.survivors, 2);
+            assert.equal(sample.morph, progress < 1);
+          }
           samples.push({ mobile, profile, progress, ...sample });
           if (
-            (!mobile && ["6-5", "3-2", "victory"].includes(scenario)) ||
-            (mobile && scenario === "4-3")
+            ["4-3", "4-2"].includes(scenario) ||
+            (!mobile && ["6-5", "victory"].includes(scenario))
           )
             await page.screenshot({
               path: `${directory}/${mobile ? "phone" : "desktop"}-${profile}-${scenario}-${progress}.png`,
@@ -61,7 +70,7 @@ try {
         const chunks = [];
         recorder.ondataavailable = (event) => chunks.push(event.data);
         recorder.start();
-        for (const scenario of ["6-5", "4-3", "3-2", "victory", "next"]) {
+        for (const scenario of ["6-5", "4-3", "4-2", "victory", "next"]) {
           if (scenario !== "6-5") window.__morphStudio.transition(scenario);
           for (let frame = 0; frame < 450; frame++) {
             window.__morphStudio.advance(1 / 30);

@@ -6,8 +6,8 @@ import type { PlayerCount } from "../simulation/arena";
 import type { ArenaShape } from "../simulation/arena-variant";
 import { VICTORY_MORPH_SECONDS } from "../rendering/victory-morph";
 import { TITLE_TRANSITION_SECONDS } from "../rendering/title-transition";
-import type { MatchState } from "../simulation/types";
-import { arenaTransition } from "../simulation/arena-transition";
+import { alive, type MatchState } from "../simulation/types";
+import { arenaMorphPhase, arenaTransition } from "../simulation/arena-transition";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const container = element<HTMLDivElement>("stage"),
@@ -19,7 +19,7 @@ let view: ReturnType<typeof createViewport> | undefined;
 let state: MatchState;
 let scenario = "6-5",
   elapsed = 0,
-  duration = 2.8,
+  duration = 1,
   playing = true,
   auto = true;
 let morphStart: MatchState | undefined;
@@ -34,6 +34,16 @@ function match(count: PlayerCount) {
   result.balls = [];
   return result;
 }
+function sourceCount(name: string): PlayerCount {
+  if (name === "title") return 2;
+  if (["4-3", "4-2", "victory", "next"].includes(name)) return 4;
+  return 6;
+}
+function eliminate(seat: number) {
+  state.players[seat]!.health.fill(false);
+  state.eliminations.push({ seat, elapsed: 0 });
+  beginArenaMorph(state);
+}
 function render(dt: number) {
   view!.render(state, dt, {
     humanSeat: 0,
@@ -45,30 +55,25 @@ function render(dt: number) {
   });
   scrub.value = String(elapsed / duration);
   element<HTMLOutputElement>("time").value = `${elapsed.toFixed(1)}s`;
-  const phase = arenaTransition(elapsed / duration);
+  const phase = state.morph ? arenaMorphPhase(state.morph) : arenaTransition(elapsed / duration);
   element<HTMLSpanElement>("phase").textContent = preparing
     ? "Preparing board"
     : elapsed >= duration
       ? "Settled"
-      : phase.retract > 0
-        ? "Retract"
-        : phase.rise > 0
-          ? "Rebuild"
-          : "Reshape";
+      : scenario === "4-3"
+        ? "Square"
+        : phase.retract > 0
+          ? "Retract"
+          : phase.rise > 0
+            ? "Rebuild"
+            : "Reshape";
 }
 function load(next = scenario, reuse = false) {
   preparing = undefined;
   scenario = next;
   elapsed = 0;
   morphStart = undefined;
-  const count: PlayerCount =
-    next === "4-3" || next === "victory" || next === "next"
-      ? 4
-      : next === "3-2"
-        ? 3
-        : next === "title"
-          ? 2
-          : 6;
+  const count = sourceCount(next);
   state = match(count);
   if (!reuse) {
     // Deterministic authored captures can request a fresh camera and renderer.
@@ -95,10 +100,9 @@ function load(next = scenario, reuse = false) {
     duration = TITLE_TRANSITION_SECONDS;
   } else {
     state.phase = "playing";
-    state.players[count - 1]!.health.fill(false);
-    state.eliminations.push({ seat: count - 1, elapsed: 0 });
-    beginArenaMorph(state);
-    duration = state.morph!.duration;
+    eliminate(count - 1);
+    if (next === "4-2") eliminate(count - 2);
+    duration = state.morph?.duration ?? 1;
     morphStart = structuredClone(state);
   }
   render(0);
@@ -119,14 +123,7 @@ function transitionTo(next: string) {
     render(0);
     return;
   }
-  const count: PlayerCount =
-    next === "4-3" || next === "victory" || next === "next"
-      ? 4
-      : next === "3-2"
-        ? 3
-        : next === "title"
-          ? 2
-          : 6;
+  const count = sourceCount(next);
   const wasFinished = state.phase === "finished";
   queuedNext = next === "next";
   preparing = queuedNext ? "victory" : next;
@@ -226,6 +223,8 @@ Object.assign(window, {
         queuedNext,
         moving: view!.titleMoving,
         morph: Boolean(state.morph),
+        board: state.arena.count,
+        survivors: state.players.filter(alive).length,
         source: morphStart?.arena.vertices.length,
         vertices: state.arena.vertices.length,
       };

@@ -1,6 +1,14 @@
 import { createHash } from "node:crypto";
-import { ARENA, FIXED_DT, fortress, railPosition } from "../apps/web/src/simulation/arena";
+import {
+  ARENA,
+  FIXED_DT,
+  createArena,
+  fortress,
+  railPosition,
+} from "../apps/web/src/simulation/arena";
 import { createMatch, stepMatch } from "../apps/web/src/simulation/match";
+import { createPieceBodies } from "../apps/web/src/simulation/health";
+import { readyBall } from "../apps/web/src/simulation/serving";
 import { DEFAULT_OPTIONS, IDLE_INTENT, type MatchState } from "../apps/web/src/simulation/types";
 import { add, normalise, scale, sub, unit } from "../apps/web/src/simulation/vector";
 import { createFixedClock } from "../apps/web/src/session/fixed-clock";
@@ -19,17 +27,30 @@ export const PHYSICS_CASES = [
   "wall-ball",
 ] as const;
 export type PhysicsCase = (typeof PHYSICS_CASES)[number];
-export function physicsFixture(name: PhysicsCase) {
+export function physicsFixture(name: PhysicsCase, historical = false) {
   const state = createMatch(2026, 4, 8);
+  if (historical) {
+    // The reviewed traces were recorded on the original 18-unit square.
+    state.arena = createArena(4, undefined, 0, 1, "compact");
+    for (const player of state.players)
+      player.pieces = createPieceBodies(player.id, state.arena, player.health.length);
+    state.balls[0] = readyBall(state, state.balls[0]!.seat);
+  }
   state.phase = "playing";
-  const base = fortress(0).direction;
+  const home = fortress(0, state.arena);
+  const base = home.direction;
+  const wall = Math.abs(home.anchor.x);
   const ball = state.balls[0]!;
   ball.phase = "active";
   ball.spin = 0;
   if (name === "ball-swept" || name === "ball-chain" || name === "wall-ball") {
     state.players.forEach((p) => p.health.fill(false));
     const positions =
-      name === "ball-chain" ? [-0.7, 0, 0.7] : name === "wall-ball" ? [8.76, 8.21] : [-1, 1];
+      name === "ball-chain"
+        ? [-0.7, 0, 0.7]
+        : name === "wall-ball"
+          ? [wall - 0.24, wall - 0.79]
+          : [-1, 1];
     state.balls = positions.map((x, id) => ({
       ...ball,
       id,
@@ -51,7 +72,7 @@ export function physicsFixture(name: PhysicsCase) {
     // Isolated geometry fixtures: remove defending bodies to exercise repeated wall rebounds.
     state.players.forEach((player) => player.health.fill(false));
     if (name === "corner-240") {
-      ball.position = { x: 8.7, y: 8.7 };
+      ball.position = { x: wall - 0.3, y: wall - 0.3 };
       ball.velocity = scale(unit(Math.PI / 4), 240);
     } else
       state.balls = Array.from({ length: 8 }, (_, id) => ({
@@ -63,16 +84,16 @@ export function physicsFixture(name: PhysicsCase) {
       }));
   } else if (name === "empty-sector") {
     state.players[0]!.health.fill(false);
-    ball.position = { x: -8.7, y: 8.7 };
+    ball.position = { x: -wall + 0.3, y: wall - 0.3 };
     ball.velocity = { x: -120, y: 120 };
   } else if (name === "health-gap") {
     state.players[0]!.health[0] = false;
     const body = state.players[0]!.pieces[0]!,
-      direction = normalise(sub(body.position, fortress(0).anchor));
+      direction = normalise(sub(body.position, home.anchor));
     ball.position = add(body.position, scale(direction, 0.8));
     ball.velocity = scale(direction, -120);
   } else {
-    ball.position = railPosition(0, base, name.startsWith("swipe") ? 4.77 : 4.9);
+    ball.position = railPosition(0, base, name.startsWith("swipe") ? 4.77 : 4.9, state.arena);
     ball.velocity = scale(unit(base), name === "grazing-120" ? -120 : -24);
     if (name.startsWith("swipe"))
       state.players[0]!.angle =
@@ -84,8 +105,8 @@ export function physicsFixture(name: PhysicsCase) {
   return state;
 }
 const quantise = (value: number) => Number(value.toFixed(6));
-export function replayPhysics(name: PhysicsCase, fps = 120) {
-  let state = physicsFixture(name);
+export function replayPhysics(name: PhysicsCase, fps = 120, historical = false) {
+  let state = physicsFixture(name, historical);
   const clock = createFixedClock();
   const hash = createHash("sha256");
   const events: MatchState["events"] = [];
@@ -103,7 +124,7 @@ export function replayPhysics(name: PhysicsCase, fps = 120) {
       if (state.phase === "finished") return;
       const direction = name === "swipe-negative" ? -1 : name === "swipe-positive" ? 1 : 0;
       const intent = direction
-        ? { ...IDLE_INTENT, targetAngle: fortress(0).direction + direction * 0.3 }
+        ? { ...IDLE_INTENT, targetAngle: fortress(0, state.arena).direction + direction * 0.3 }
         : IDLE_INTENT;
       state = stepMatch(state, intent, options);
       events.push(...state.events);

@@ -18,7 +18,7 @@ it.each(counts)(
   (count) => {
     const arena = createArena(count);
     expect(arena.fortresses).toHaveLength(count);
-    expect(arena.vertices).toHaveLength(count === 2 ? 4 : count);
+    expect(arena.vertices).toHaveLength(count <= 4 ? 4 : count);
     for (const home of arena.fortresses) {
       expect(home.pieces).toHaveLength(8);
       for (const point of home.pieces)
@@ -84,34 +84,48 @@ it("places two defenders at the midpoints of opposite short rectangle ends, and 
   }
 });
 
-it("enlarges the two- and three-player boundaries while retaining physical defence dimensions", () => {
+it("uses the same square and defence limits for three or four players across all variants", () => {
+  for (const variant of ["classic", "compact", "spacious", "wide", "faceted", "rounded"] as const) {
+    const three = createArena(3, [7, 2, 5], 0.3, 1.15, variant, "shallow");
+    const four = createArena(4, [7, 2, 5, 9], 0.3, 1.15, variant, "shallow");
+    expect(three).toEqual({ ...four, fortresses: four.fortresses.slice(0, 3) });
+  }
+});
+
+it("enlarges the rectangle while retaining physical defence dimensions", () => {
   for (const variant of ["classic", "compact", "spacious", "wide", "faceted", "rounded"] as const) {
     const variantSize = variant === "compact" ? 0.9 : variant === "spacious" ? 1.12 : 1;
     const rectangle = createArena(2, undefined, 0, 1, variant);
     expect(rectangle.vertices[0]!.x).toBeCloseTo(-6 * 1.15 * variantSize);
     expect(rectangle.vertices[0]!.y).toBeCloseTo(11 * 1.15 * variantSize);
     expect(rectangle.fortresses[0]!.anchor.y).toBeCloseTo(11 * 1.15 * variantSize);
-    const triangle = createArena(3, undefined, 0, 1, variant);
-    expect(length(triangle.vertices[0]!)).toBeCloseTo(13 * 1.3 * variantSize);
-    expect(length(triangle.fortresses[0]!.anchor)).toBeCloseTo(13 * 1.3 * variantSize - 2.6);
-    for (const arena of [rectangle, triangle])
-      for (const home of arena.fortresses) {
-        expect(
-          length(sub(railPosition(home.id, home.direction, undefined, arena), home.anchor)),
-        ).toBeCloseTo(4.4);
-        expect(arena.batHalfAngle ?? ARENA.batHalfAngle).toBe(ARENA.batHalfAngle);
-        for (const piece of home.pieces)
-          expect(length(sub(piece, home.anchor)) + ARENA.pieceRadius).toBeLessThan(
-            4.4 - ARENA.paddleThickness,
-          );
-      }
+    for (const home of rectangle.fortresses) {
+      expect(
+        length(sub(railPosition(home.id, home.direction, undefined, rectangle), home.anchor)),
+      ).toBeCloseTo(4.4);
+      expect(rectangle.batHalfAngle ?? ARENA.batHalfAngle).toBe(ARENA.batHalfAngle);
+      for (const piece of home.pieces)
+        expect(length(sub(piece, home.anchor)) + ARENA.pieceRadius).toBeLessThan(
+          4.4 - ARENA.paddleThickness,
+        );
+    }
   }
-  expect(createArena(4).vertices).toEqual([
-    { x: -9, y: 9 },
-    { x: 9, y: 9 },
-    { x: 9, y: -9 },
-    { x: -9, y: -9 },
-  ]);
   expect(length(createArena(5).vertices[0]!)).toBeCloseTo(14);
   expect(length(createArena(6).vertices[0]!)).toBeCloseTo(15);
+});
+
+it("fits the four-player defences in a 20-unit square with the existing shape multipliers", () => {
+  for (const [variant, halfSize] of [
+    ["classic", 10],
+    ["compact", 9],
+    ["spacious", 11.2],
+  ] as const) {
+    const arena = createArena(4, undefined, 0, 1, variant);
+    const corners = arena.vertices;
+    expect(corners[0]!.x).toBeCloseTo(-halfSize);
+    expect(corners[0]!.y).toBeCloseTo(halfSize);
+    expect(corners[2]!.x).toBeCloseTo(halfSize);
+    expect(corners[2]!.y).toBeCloseTo(-halfSize);
+    expect(arena.fortresses.map((home) => home.anchor)).toEqual(corners);
+  }
 });

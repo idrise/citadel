@@ -123,9 +123,9 @@ it("keeps query forecasts read-only and clears resources when the round finishes
 
 it("preserves last-paddle ownership through a real wall rebound before collection", () => {
   const state = collectable();
-  state.balls[0]!.position = { x: 8, y: 0 };
+  state.balls[0]!.position = { x: ARENA.halfSize - 1, y: 0 };
   state.balls[0]!.velocity = { x: 24, y: 0 };
-  state.supplies[0]!.position = { x: 5, y: 0 };
+  state.supplies[0]!.position = { x: ARENA.halfSize - 4, y: 0 };
   advanceBall(
     state,
     state.balls[0]!,

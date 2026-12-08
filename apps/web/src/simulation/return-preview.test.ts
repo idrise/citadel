@@ -105,8 +105,8 @@ it("stops outgoing guides at intact pieces, lets gaps through, and allows only o
   expect(points[1]!.x).toBeCloseTo(1 - ARENA.pieceRadius - ARENA.ballRadius);
   state.players[1]!.health[0] = false;
   expect(traceAimGuide(state, { x: 0, y: 0 }, { x: 1, y: 0 }, 3, 0)[1]!.x).toBeCloseTo(3);
-  const bank = traceAimGuide(state, { x: 8, y: 0 }, { x: 1, y: 0 }, 4, 0);
-  expect(bank[1]!.x).toBeCloseTo(9 - ARENA.ballRadius);
+  const bank = traceAimGuide(state, { x: ARENA.halfSize - 1, y: 0 }, { x: 1, y: 0 }, 4, 0);
+  expect(bank[1]!.x).toBeCloseTo(ARENA.halfSize - ARENA.ballRadius);
   expect(bank[2]!.x).toBeLessThan(bank[1]!.x);
 });
 

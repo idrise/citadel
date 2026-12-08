@@ -15,10 +15,9 @@ export function serveDirection(
   arena: ArenaGeometry = SQUARE_ARENA,
 ): Vec2 {
   const home = fortress(seat, arena);
-  const fan = home.halfAngle < 0.7 ? 3.5 : 2;
   const spread = arena.count > 6 ? Math.PI * 0.68 : 1.45;
   return unit(
-    home.direction + clamp(angleDifference(paddleAngle, home.direction) * fan, -spread, spread),
+    home.direction + clamp(angleDifference(paddleAngle, home.direction) * 2, -spread, spread),
   );
 }
 
