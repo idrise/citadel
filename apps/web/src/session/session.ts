@@ -32,6 +32,7 @@ import { ARENA, fortress, type PlayerCount } from "../simulation/arena";
 import { createMatch, stepMatch } from "../simulation/match";
 import { PICKUP_NAMES } from "../simulation/supplies";
 import { alive, type GameEvent, type MatchState } from "../simulation/types";
+import { createServeBuffer } from "./serve-buffer";
 import { createFixedClock } from "./fixed-clock";
 import { createTitleDemo } from "./title-demo";
 import { createSettings, matchOptions, type GameSettings } from "./settings";
@@ -194,6 +195,7 @@ export function createSession(
       },
     },
   );
+  const serveBuffer = createServeBuffer();
   const clock = createFixedClock();
   let observer = createRoundObserver(count);
   let paused = true;
@@ -259,6 +261,7 @@ export function createSession(
     if (value) music.silence();
     else music.setPlaying(started && state.phase !== "finished");
     input.clear();
+    serveBuffer.clear();
     touch.clear();
     if (value) input.release();
     if (value) touch.release();
@@ -364,7 +367,7 @@ export function createSession(
       clock.advance(delta, () => {
         state = stepMatch(
           state,
-          touchMode ? touch.read() : input.read(),
+          serveBuffer.read(state, humanSeat, touchMode ? touch.read() : input.read()),
           matchOptions(settings, humanSeat, level),
         );
         events.push(...state.events);
@@ -606,6 +609,7 @@ export function createSession(
     notice = "Defend your three containers. Last fortress standing wins.";
     observer = createRoundObserver(count);
     resultFor = createProgressRecorder(humanSeat, level);
+    serveBuffer.clear();
     input.resetSeat(humanSeat);
     touch.resetSeat(humanSeat);
     music = createGameMusic(seed, humanSeat);
