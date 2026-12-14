@@ -1,3 +1,5 @@
+import { harmonyVariant } from "./arrangement";
+import type { RallyMusic } from "./rally-music";
 import { MAX_PLAYERS } from "../simulation/player-count";
 import type { GameEvent } from "../simulation/types";
 
@@ -22,6 +24,16 @@ export function createMusicDirector(humanSeat: number, seed: number) {
   let lastEvent = -1;
   let musicalStep = 0;
   let activeBalls = 1;
+  let recoveryStart = -Infinity;
+  const rally: RallyMusic = { recoveryStep: Infinity };
+  // Read the circular phrase in playing order, even after its sixteenth hit.
+  const recent = (seat: number) => {
+    const { streak, phrase } = parts[seat]!;
+    return Array.from(
+      { length: Math.min(streak, 3) },
+      (_, i) => phrase[(Math.max(0, streak - 3) + i) % 16]!,
+    );
+  };
   const focus = () => {
     if (frame.alive[humanSeat]) return humanSeat;
     return parts.reduce(
@@ -44,6 +56,7 @@ export function createMusicDirector(humanSeat: number, seed: number) {
         if (event.id <= lastEvent) continue;
         lastEvent = event.id;
         if (event.type === "wall" || event.type === "ball" || event.type === "shield") {
+          if (event.recovered && musicalStep - recoveryStart >= 4) recoveryStart = musicalStep + 1;
           cues.push(cue("ricochet", 74, 0.65, 0.045));
           continue;
         }
@@ -103,7 +116,15 @@ export function createMusicDirector(humanSeat: number, seed: number) {
     },
     step(step: number): MusicCue[] {
       musicalStep = step;
-      if (step % 16 === 0) activeBalls = ballTier(frame.balls);
+      if (step % 16 === 0) {
+        activeBalls = ballTier(frame.balls);
+        const survivors = frame.alive.flatMap((live, id) => (live ? [id] : []));
+        if (survivors.length === 2) {
+          const first = focus();
+          rally.duet = [recent(first), recent(survivors.find((id) => id !== first)!)];
+        } else delete rally.duet;
+      }
+      rally.recoveryStep = step - recoveryStart;
       const part = parts[focus()]!;
       return composeStep(
         step,
@@ -111,8 +132,9 @@ export function createMusicDirector(humanSeat: number, seed: number) {
         part.streak,
         intensity(),
         activeBalls,
-        ((seed ^ (seed >>> 16)) >>> 0) % 4,
+        harmonyVariant(seed),
         seed,
+        rally,
       );
     },
     snapshot() {

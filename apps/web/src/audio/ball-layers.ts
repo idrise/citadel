@@ -25,59 +25,50 @@ export function addBallLayers(
     tier = ballTier(balls),
     p = a.position,
     chord = harmonyAt(a.bar, variant);
-  if (a.breath) return [];
+  if (a.breath || a.bar < 2) return [];
   const space = a.section === "breakdown" || a.section === "melodic",
     out: MusicCue[] = [];
   if (tier >= 2) {
     for (const cue of base)
-      if (cue.voice === "lead")
+      if (cue.voice === "lead" && p % 8 !== 3)
         out.push({
           voice: "harmony",
           note: harmonyNote(cue.note, chord.pad),
-          velocity: 0.62,
-          duration: cue.duration * 1.2,
+          velocity: 0.44,
+          duration: cue.duration * 1.55,
           brightness: 0.55,
         });
-    if (p === 0 && !base.some((c) => c.voice === "pad"))
-      out.push({
-        voice: "pad",
-        note: chord.pad[0]!,
-        notes: chord.pad,
-        duration: SIXTEENTH * 14,
-        velocity: 0.48,
-        brightness: 0.6,
-      });
   }
-  if (tier >= 3 && p % 2 === 1) {
-    const degree = [0, 2, 3, 5, 4, 3, 2, 1][Math.floor(p / 2)]!;
+  if (tier >= 3 && [4, 12].includes(p) && !base.some((c) => c.voice === "lead")) {
+    const degree = p === 4 ? 0 : 3;
     out.push({
       voice: "arp",
       note: chord.scale[degree]! + 12,
-      velocity: 0.4,
-      duration: SIXTEENTH * 0.7,
+      velocity: 0.29,
+      duration: SIXTEENTH * 1.3,
       brightness: 0.8,
     });
   }
-  if (tier >= 3 && !space && [1, 4, 7, 9, 12, 15].includes(p))
+  if (tier >= 3 && !space && [7, 15].includes(p))
     out.push({
       voice: "acid",
-      note: chord.bass + (p % 3 === 0 ? 12 : 0),
-      velocity: 0.48,
+      note: chord.bass + (p === 7 ? 19 : 12),
+      velocity: 0.36,
       duration: SIXTEENTH * 0.75,
       brightness: 0.35 + ((p + Math.floor(step / 16)) % 5) * 0.13,
     });
-  if (tier >= 4 && [0, 6, 10].includes(p))
+  if (tier >= 4 && p === 8)
     out.push({
       voice: "brass",
       note: chord.pad[0]! + 12,
       notes: chord.pad.map((note) => note + 12),
-      velocity: space ? 0.32 : 0.55,
-      duration: SIXTEENTH * 1.6,
+      velocity: space ? 0.29 : 0.38,
+      duration: SIXTEENTH * 4.5,
       brightness: 0.75,
     });
-  if (streak >= 4 && p % 4 === 3)
+  if (streak >= 4 && p % 8 === 3)
     out.push({ voice: "hat", note: 0, velocity: 0.3, duration: 0.02 });
-  if (streak >= 8 && p % 4 === 2)
+  if (streak >= 8 && p % 8 === 2)
     out.push({
       voice: "answer",
       note: chord.scale[(Math.floor(step / 2) + 2) % 7]! + 12,

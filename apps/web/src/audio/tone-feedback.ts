@@ -1,3 +1,4 @@
+import { feedbackPhrase } from "./feedback-phrase";
 import { createExplosion } from "./tone-explosion";
 import * as Tone from "tone";
 import type { MusicCue } from "./music-types";
@@ -51,33 +52,9 @@ export function createFeedback(context: Tone.BaseContext, output: Tone.InputNode
         crack.triggerAttackRelease(0.025, time, cue.velocity);
         return true;
       }
-      if (cue.voice === "countdown") {
-        (cue.notes ?? [cue.note]).forEach((note, i) =>
-          synth.triggerAttackRelease(
-            hz(note),
-            cue.duration,
-            time + i * 0.023,
-            cue.velocity * (1 - i * 0.08),
-          ),
-        );
-        return true;
-      }
-      if (!["success", "serve", "eliminate", "victory"].includes(cue.voice)) return false;
-      const notes = cue.notes ?? [cue.note];
-      if (cue.voice === "success" || cue.voice === "victory") {
-        notes.forEach((note, index) =>
-          synth.triggerAttackRelease(
-            hz(note),
-            index === notes.length - 1 ? cue.duration : 0.16,
-            time + index * 0.075,
-            cue.velocity * (0.75 + index * 0.08),
-          ),
-        );
-      } else if (cue.voice === "serve") {
-        synth.triggerAttackRelease(hz(cue.note), 0.07, time, cue.velocity);
-        synth.triggerAttackRelease(hz(cue.note + 7), 0.1, time + 0.075, cue.velocity * 0.8);
-      } else synth.triggerAttackRelease(hz(cue.note), cue.duration, time, cue.velocity);
-      return true;
+      return feedbackPhrase(cue, time, (at, note, gain, duration) =>
+        synth.triggerAttackRelease(hz(note), duration, at, gain),
+      );
     },
     dispose() {
       explosion.dispose();

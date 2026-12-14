@@ -1,3 +1,5 @@
+import { createMaster } from "../apps/web/src/audio/tone-master";
+import { harmonyVariant } from "../apps/web/src/audio/arrangement";
 import * as Tone from "tone";
 import { createMusicDirector, MUSIC_BPM } from "../apps/web/src/audio/director";
 import { createInstruments } from "../apps/web/src/audio/tone-instruments";
@@ -16,13 +18,15 @@ export async function renderMusicPreview(
     balls?: number;
     seed?: number;
     startStep?: number;
-    demo?: "layers" | "success" | "loss";
+    demo?: "layers" | "success" | "loss" | "duel";
+    mix?: { music: number; effects: number };
   } = {},
 ) {
   const duration = options.duration ?? 74;
+  const includeVocals = !options.voices && (options.mix?.music ?? 1) > 0;
   const sampleRate = options.sampleRate ?? 44100;
   let instruments: ReturnType<typeof createInstruments> | undefined,
-    limiter: Tone.Limiter | undefined;
+    master: ReturnType<typeof createMaster> | undefined;
   const only = (cues: readonly MusicCue[]) =>
     options.voices
       ? cues.filter(
@@ -31,12 +35,14 @@ export async function renderMusicPreview(
         )
       : cues;
   const audio = await Tone.Offline(
-    (context) => {
-      context.destination.volume.value = 20 * Math.log10(0.45);
-      limiter = new Tone.Limiter({ context, threshold: -3 }).toDestination();
-      instruments = createInstruments(context, limiter);
+    async (context) => {
+      context.destination.volume.value = options.mix ? 0 : 20 * Math.log10(0.45);
+      master = createMaster(context, context.destination);
+      instruments = createInstruments(context, master.input);
+      if (includeVocals) await instruments.setVocals(true);
+      if (options.mix) instruments.setMix(options.mix.music, options.mix.effects, 0);
       const director = createMusicDirector(0, options.seed ?? 2026);
-      const conductor = createEventConductor();
+      const conductor = createEventConductor(harmonyVariant(options.seed ?? 2026));
       let step = 0,
         eventId = 0;
       context.transport.bpm.value = MUSIC_BPM;
@@ -48,11 +54,35 @@ export async function renderMusicPreview(
           (options.demo === "layers"
             ? 1 + Math.min(3, Math.floor(step / 64))
             : 1 + Math.min(3, Math.floor(time / 15)));
-        const frame = { elapsed: time, balls, alive: [true, true, true, true] };
+        const frame = {
+          elapsed: time,
+          balls,
+          alive: options.demo === "duel" ? [true, true] : [true, true, true, true],
+        };
         director.observe(frame, []);
         instruments!.play(only(director.step(musicalStep)), time, "music");
+        if (includeVocals) instruments!.playVocals(musicalStep, time);
         const events: GameEvent[] = [];
-        if (options.hits !== false && step >= 32 && step % 14 === 4)
+        if (options.demo === "duel" && step % 64 === 37)
+          events.push({
+            id: eventId++,
+            tick: step,
+            type: "wall",
+            recovered: true,
+            seat: -1,
+            piece: null,
+            position: { x: 5, y: 0 },
+          });
+        if (options.demo === "duel" && step % 8 === 2)
+          events.push({
+            id: eventId++,
+            tick: step,
+            type: "paddle",
+            seat: Math.floor(step / 8) % 2,
+            piece: null,
+            position: { x: 0, y: 0 },
+          });
+        if (options.demo !== "duel" && options.hits !== false && step >= 32 && step % 14 === 4)
           events.push({
             id: eventId++,
             tick: step,
@@ -102,7 +132,7 @@ export async function renderMusicPreview(
   });
   const encoded = encodeWave(channels, sampleRate);
   instruments?.dispose();
-  limiter?.dispose();
+  master?.dispose();
   audio.dispose();
   return {
     ...encoded,

@@ -215,7 +215,13 @@ export function createSession(
   let lastTimestamp = 0;
   let lastReport = 0;
   let frame = 0;
-  let music = createGameMusic(seed, humanSeat);
+  const music = createGameMusic(seed, humanSeat);
+  const syncSoundtrack = () => {
+    const ambient = !started || state.phase === "finished";
+    music.setAmbient(ambient);
+    music.setPlaying(ambient ? !document.hidden && document.hasFocus() : !paused);
+  };
+  syncSoundtrack();
   let touchMode = window.matchMedia("(pointer: coarse)").matches;
   const titleDemoRunning = () =>
     !started && !settingsOpen && !document.hidden && document.hasFocus();
@@ -258,8 +264,8 @@ export function createSession(
       menuSuppressed = value;
       settingsOpen = value;
     }
-    if (value) music.silence();
-    else music.setPlaying(started && state.phase !== "finished");
+    if (value && started && state.phase !== "finished") music.silence();
+    else syncSoundtrack();
     input.clear();
     serveBuffer.clear();
     touch.clear();
@@ -337,11 +343,21 @@ export function createSession(
     },
     { capture: true, signal: abort.signal },
   );
-  window.addEventListener("blur", () => setPaused(true), { signal: abort.signal });
+  // Browsers require a user gesture even for the quiet title arrangement.
+  const unlockTitle = () => {
+    if (!started && music.snapshot().status !== "playing") music.unlock();
+  };
+  for (const event of ["pointerup", "keydown"])
+    window.addEventListener(event, unlockTitle, { capture: true, signal: abort.signal });
+  const loseFocus = () => {
+    setPaused(true);
+    music.silence();
+  };
+  window.addEventListener("blur", loseFocus, { signal: abort.signal });
   document.addEventListener(
     "visibilitychange",
     () => {
-      if (document.hidden) setPaused(true);
+      if (document.hidden) loseFocus();
     },
     { signal: abort.signal },
   );
@@ -392,7 +408,7 @@ export function createSession(
       observed,
       startCue,
     );
-    music.setPlaying(started && !paused && state.phase !== "finished");
+    syncSoundtrack();
     if (started && state.phase === "finished" && !paused) endingTime += delta;
     const audioMs = performance.now() - audioBegin;
     present(started ? observed : demoEvents, paused && started ? 0 : delta);
@@ -591,7 +607,6 @@ export function createSession(
       input.release();
       touch.release();
     }
-    music.dispose();
     count = nextCount;
     humanSeat = nextSeat;
     level = nextLevel;
@@ -612,8 +627,8 @@ export function createSession(
     serveBuffer.clear();
     input.resetSeat(humanSeat);
     touch.resetSeat(humanSeat);
-    music = createGameMusic(seed, humanSeat);
-    music.configure(settings);
+    music.resetRound(humanSeat);
+    syncSoundtrack();
     clock.reset();
     previousFrame = undefined;
     lastTimestamp = 0;

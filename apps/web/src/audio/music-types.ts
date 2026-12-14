@@ -1,4 +1,4 @@
-export const MUSIC_BPM = 136;
+export const MUSIC_BPM = 128;
 export const SIXTEENTH = 60 / MUSIC_BPM / 4;
 export type MusicSection = "intro" | "groove" | "breakdown" | "build" | "drop" | "melodic";
 export type Voice =
@@ -6,6 +6,7 @@ export type Voice =
   | "bass"
   | "sub"
   | "lead"
+  | "pulse"
   | "player"
   | "hit"
   | "hat"
@@ -53,6 +54,8 @@ export interface MusicFrame {
   alive: readonly boolean[];
 }
 export interface MusicVisuals {
+  /** Envelopes indexed by MIDI pitch class, C through B. */
+  pitches?: Float32Array;
   pulse: number;
   phase: number;
   energy: number;

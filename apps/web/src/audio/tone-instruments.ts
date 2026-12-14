@@ -1,3 +1,4 @@
+import { createVocalPart } from "./tone-vocals";
 import { createPaddleSwish } from "./tone-swish";
 import * as Tone from "tone";
 import type { MusicCue } from "./music-types";
@@ -35,7 +36,19 @@ export function createInstruments(context: Tone.BaseContext, output: Tone.InputN
   const feedback = createFeedback(context, effectsLevel);
   const impacts = createImpactFeedback(context, effectsLevel);
   const reactive = createReactiveVoices(context, arranged, effectsLevel);
+  let vocals: ReturnType<typeof createVocalPart> | undefined;
   return {
+    setVocals(enabled: boolean) {
+      if (enabled) {
+        vocals ??= createVocalPart(context, arranged);
+        return vocals.ready;
+      }
+      vocals?.dispose();
+      vocals = undefined;
+    },
+    playVocals(step: number, time: number) {
+      vocals?.play(step, time);
+    },
     steer: swish.steer,
     setMix(music: number, effects: number, time: number) {
       for (const [bus, value] of [
@@ -65,15 +78,8 @@ export function createInstruments(context: Tone.BaseContext, output: Tone.InputN
         }
       }
     },
-    fadeScore(time: number) {
-      arranged.gain.cancelScheduledValues(time);
-      arranged.gain.setTargetAtTime(0, time, 0.025);
-    },
-    beginOutro(time: number) {
-      arranged.gain.cancelScheduledValues(time);
-      arranged.gain.setTargetAtTime(0.7, time, 0.04);
-    },
     dispose() {
+      vocals?.dispose();
       swish.dispose();
       feedback.dispose();
       impacts.dispose();

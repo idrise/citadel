@@ -14,10 +14,25 @@ export function victoryOutro(step: number): MusicCue[] {
       },
       { voice: "brass", note: 62, notes: [62, 69, 74], velocity: 0.35, duration: 0.5 },
     ];
-  const answers: Record<number, number> = { 4: 74, 8: 77, 12: 81, 24: 81, 28: 84, 36: 86 };
+  const answers: Record<number, number> = {
+    4: 74,
+    7: 81,
+    10: 86,
+    12: 84,
+    15: 81,
+    18: 77,
+    24: 74,
+    30: 81,
+    36: 86,
+  };
   if (answers[step] !== undefined)
     return [
-      { voice: "answer", note: answers[step]!, velocity: 0.32, duration: step === 36 ? 0.85 : 0.3 },
+      {
+        voice: "answer",
+        note: answers[step]!,
+        velocity: 0.32,
+        duration: step === 36 ? 0.85 : step === 10 ? 0.42 : 0.18,
+      },
     ];
   if (step === 16 || step === 32)
     return [

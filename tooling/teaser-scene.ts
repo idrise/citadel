@@ -1,3 +1,4 @@
+import { harmonyVariant } from "../apps/web/src/audio/arrangement";
 import { Box3, Vector3 } from "three";
 import * as Tone from "tone";
 import { createViewport } from "../apps/web/src/rendering/viewport";
@@ -163,7 +164,7 @@ export async function renderTeaserAudio(log: TeaserEvent[]) {
       limiter = new Tone.Limiter({ context, threshold: -2 }).toDestination();
       instruments = createInstruments(context, limiter);
       instruments.setMix(0, 0.75, 0);
-      const conductor = createEventConductor();
+      const conductor = createEventConductor(harmonyVariant(2026));
       // Event IDs restart per clip, so keep one observer per segment.
       for (const shot of TEASER_SHOTS) {
         const director = createMusicDirector(0, 2026);

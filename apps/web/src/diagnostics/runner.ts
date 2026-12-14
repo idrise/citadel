@@ -64,8 +64,9 @@ async function runPass(
   const music = pass.audio
     ? createGameMusic(BENCHMARK_SEED, 0, {
         createContext: () => createPlaybackContext(pass.latencyHint),
-        load: async (context, onStep) =>
+        load: async (context, onStep, variant) =>
           (await import("../audio/tone-engine")).createToneEngine(context, onStep, {
+            variant,
             lookAhead: pass.lookAhead,
           }),
       })

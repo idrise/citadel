@@ -22,20 +22,17 @@ export function accompanimentAt(
       voice: "organ",
       note: notes[0]!,
       notes,
-      velocity: (drop ? 0.58 : 0.52) + (position >= 8 ? 0.06 : 0),
+      velocity: (drop ? 0.42 : 0.36) + (position >= 8 ? 0.06 : 0),
       duration: SIXTEENTH * 0.68,
     };
   }
   // The higher ball tiers already have an arpeggio in the busy sections.
-  if (
-    (space && [6, 9, 11, 13, 15].includes(position)) ||
-    (drop && balls < 3 && [7, 15].includes(position) && melody[position - 1]! < 0)
-  ) {
+  if (space && balls < 3 && [4, 12].includes(position)) {
     return {
       voice: "pluck",
       note: (position < 12 ? lower : upper) + 12,
-      velocity: space ? 0.61 : 0.42,
-      duration: SIXTEENTH * (space ? 1.2 : 0.75),
+      velocity: 0.47,
+      duration: SIXTEENTH * 1.2,
     };
   }
 }

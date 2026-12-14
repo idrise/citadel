@@ -77,13 +77,13 @@ it("builds and drops on the musical clock even without a long player streak", ()
   expect(director.step(252).map((c) => c.voice)).toEqual(["breath"]);
   for (let step = 253; step < 256; step++) expect(director.step(step)).toEqual([]);
   expect(director.step(256).some((c) => c.voice === "kick")).toBe(true);
-  expect(director.step(259).some((c) => c.voice === "bass")).toBe(true);
+  expect(director.step(258).some((c) => c.voice === "bass")).toBe(true);
   expect(director.snapshot().section).toBe("drop");
 });
 it("uses global pressure independently and follows a survivor after human elimination", () => {
   const director = createMusicDirector(0, 1);
   director.observe({ ...frame, elapsed: 60, balls: 4 }, []);
-  expect(director.step(67).some((c) => c.voice === "bass")).toBe(true);
+  expect(director.step(66).some((c) => c.voice === "bass")).toBe(true);
   director.observe({ ...frame, alive: [false, true, true, true] }, [event(0, "paddle", 2)]);
   expect(director.snapshot()).toMatchObject({ seat: 2, notes: 1 });
 });
@@ -117,11 +117,11 @@ it("introduces ball layers on a bar boundary and emits a musical arrival cue", (
       .observe({ ...frame, balls: 3 }, [event(0, "arrival")])
       .some((c) => c.voice === "unlock"),
   ).toBe(true);
-  expect(director.step(66).some((c) => c.voice === "acid")).toBe(false);
+  expect(director.step(71).some((c) => c.voice === "acid")).toBe(false);
   expect(director.snapshot().layers).toBe(1);
   director.step(80);
   expect(director.snapshot().layers).toBe(3);
-  expect(director.step(81).some((c) => c.voice === "acid")).toBe(true);
+  expect(director.step(87).some((c) => c.voice === "acid")).toBe(true);
 });
 
 it.each([4, 5])(

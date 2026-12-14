@@ -14,13 +14,13 @@ it("keeps an authored melody and bass in the groove without requiring player hit
     Math.min(...opening.filter((c) => c.voice === "lead").map((c) => c.velocity)),
   ).toBeGreaterThanOrEqual(0.6);
 });
-it("creates contrasting sections and reaches a drop around 28 seconds without streaks", () => {
+it("creates contrasting sections and reaches a drop at 30 seconds without streaks", () => {
   expect(arrangementAt(0).section).toBe("intro");
   expect(arrangementAt(64).section).toBe("groove");
   expect(arrangementAt(128).section).toBe("breakdown");
   expect(arrangementAt(192).section).toBe("build");
   expect(arrangementAt(256).section).toBe("drop");
-  expect(256 * SIXTEENTH).toBeCloseTo(28.235, 2);
+  expect(256 * SIXTEENTH).toBeCloseTo(30, 2);
   expect(arrangementAt(384).section).toBe("melodic");
   expect(arrangementAt(512).section).toBe("build");
   expect(arrangementAt(640).section).toBe("drop");

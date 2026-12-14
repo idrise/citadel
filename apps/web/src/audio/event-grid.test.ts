@@ -1,9 +1,9 @@
 import { expect, it } from "vite-plus/test";
 import { createEventConductor, nextGrid } from "./event-grid";
 import { SIXTEENTH, type MusicCue } from "./music-types";
-import { HARMONY } from "./arrangement";
+import { harmonyAt, harmonyVariant } from "./arrangement";
 const hit: MusicCue = { voice: "hit", note: 68, duration: 0.12, velocity: 0.8 };
-it("aligns bat notes to 32nds within 60ms, with a tiny immediate contact when needed", () => {
+it("aligns bat notes to 32nds within 64ms, with a tiny immediate contact when needed", () => {
   const conductor = createEventConductor(),
     anchor = { time: 1, step: 0 };
   for (let i = 0; i < 200; i++) {
@@ -13,7 +13,7 @@ it("aligns bat notes to 32nds within 60ms, with a tiny immediate contact when ne
     expect(main.time - now).toBeGreaterThanOrEqual(0.00499);
     expect(main.time - now).toBeLessThanOrEqual(SIXTEENTH / 2 + 0.00501);
     expect(main.step * 2).toBeCloseTo(Math.round(main.step * 2), 8);
-    const scale = HARMONY[Math.floor(main.step / 16) % 4]!.scale;
+    const scale = harmonyAt(Math.floor(main.step / 16)).scale;
     expect(scale.some((note) => (note - main.cue.note) % 12 === 0)).toBe(true);
   }
   const first = createEventConductor().plan([hit], 1.01, anchor);
@@ -43,7 +43,7 @@ it("places success and arrivals on eighths and coalesces rapid duplicate success
 });
 
 it("keeps success gestures strictly rising in each harmony and bounds dense ricochet feedback", () => {
-  for (let bar = 0; bar < 4; bar++) {
+  for (let bar = 0; bar < 16; bar++) {
     const cue: MusicCue = { voice: "success", note: 81, velocity: 0.8, duration: 0.55 };
     const result = createEventConductor().plan([cue], bar * 16 * SIXTEENTH + 0.01, {
       time: 0,
@@ -127,4 +127,24 @@ it("plays the countdown attack on the round clock with its exact pitch", () => {
   expect(conductor.plan([cue], 3.16, { time: 3.2, step: 128 })).toEqual([
     { cue, time: 3.165, step: 128 },
   ]);
+});
+it("tunes walls and serves to the seeded bass and resolves a late return into the next chord", () => {
+  for (const seed of [0, 1, 2026, 65538]) {
+    const variant = harmonyVariant(seed);
+    for (let bar = 4; bar < 32; bar++) {
+      const notes = createEventConductor(variant).plan(
+        [hit, { ...hit, voice: "ricochet" }, { ...hit, voice: "serve" }],
+        0,
+        { time: 0, step: bar * 16 + 15 },
+      );
+      const chord = harmonyAt(bar, variant);
+      expect(notes.find((n) => n.cue.voice === "ricochet")!.cue.note).toBe(chord.bass + 36);
+      expect(notes.find((n) => n.cue.voice === "serve")!.cue.note).toBe(chord.bass + 24);
+      const answer = notes.find((n) => n.cue.voice === "answer")!;
+      expect(answer.step).toBe((bar + 1) * 16);
+      expect(harmonyAt(bar + 1, variant).scale.some((n) => (answer.cue.note - n) % 12 === 0)).toBe(
+        true,
+      );
+    }
+  }
 });

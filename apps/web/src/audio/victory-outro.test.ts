@@ -6,6 +6,7 @@ it("resolves a win with an ascending finite closing phrase rather than starting 
     .flat()
     .filter((c) => c.voice === "answer")
     .map((c) => c.note);
+  expect(answers.slice(0, 3)).toEqual([74, 81, 86]);
   expect(answers.at(-1)).toBeGreaterThan(answers[0]!);
   expect(cues.slice(40).flat()).toEqual([]);
   expect(cues.flat().some((c) => ["damage", "riser", "breath"].includes(c.voice))).toBe(false);

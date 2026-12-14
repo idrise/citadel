@@ -1,11 +1,11 @@
 import * as Tone from "tone";
-import type { MusicCue } from "./music-types";
+import { MUSIC_BPM, type MusicCue } from "./music-types";
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode) {
   const delay = new Tone.PingPongDelay({
     context,
-    delayTime: (60 / 136) * 0.75,
-    feedback: 0.23,
+    delayTime: (60 / MUSIC_BPM) * 0.75,
+    feedback: 0.34,
     wet: 0.22,
   }).connect(output);
   const leadFilter = new Tone.Filter({
@@ -21,11 +21,18 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
     voice: Tone.Synth,
     maxPolyphony: 6,
     options: {
-      volume: -7,
-      oscillator: { type: "fatsawtooth", count: 2, spread: 11 },
-      envelope: { attack: 0.004, decay: 0.18, sustain: 0.04, release: 0.12 },
+      volume: -5.5,
+      oscillator: { type: "custom", partials: [1, 0.34, 0.12, 0.4, 0.02, 0.16, 0, 0.09] },
+      envelope: { attack: 0.002, decay: 0.26, sustain: 0.1, release: 0.21 },
     },
   }).connect(leadPan);
+  // The rounder pulse shares the lead's dotted-eighth reflections.
+  const pulse = new Tone.Synth({
+    context,
+    volume: -9.5,
+    oscillator: { type: "custom", partials: [1, 0.08, 0.24, 0, 0.08] },
+    envelope: { attack: 0.004, decay: 0.27, sustain: 0.16, release: 0.14 },
+  }).connect(delay);
   const padPan = new Tone.Panner({ context, pan: -0.12 }).connect(delay);
   const padFilter = new Tone.Filter({
     context,
@@ -38,9 +45,9 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
     voice: Tone.Synth,
     maxPolyphony: 8,
     options: {
-      volume: -20,
-      oscillator: { type: "fatsawtooth", count: 2, spread: 8 },
-      envelope: { attack: 0.18, decay: 0.3, sustain: 0.65, release: 0.35 },
+      volume: -13,
+      oscillator: { type: "fatsawtooth", count: 2, spread: 6 },
+      envelope: { attack: 0.42, decay: 0.55, sustain: 0.72, release: 0.68 },
     },
   }).connect(padFilter);
   const organPan = new Tone.Panner({ context, pan: -0.22 }).connect(output);
@@ -57,24 +64,24 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
   const bassGain = new Tone.Gain({ context, gain: 1 }).connect(output);
   const bass = new Tone.MonoSynth({
     context,
-    volume: -12,
+    volume: -9.5,
     oscillator: { type: "sawtooth" },
-    filter: { Q: 2.4, type: "lowpass", rolloff: -24 },
-    envelope: { attack: 0.003, decay: 0.14, sustain: 0.22, release: 0.07 },
+    filter: { Q: 1.4, type: "lowpass", rolloff: -24 },
+    envelope: { attack: 0.009, decay: 0.17, sustain: 0.45, release: 0.055 },
     filterEnvelope: {
       attack: 0.002,
       decay: 0.14,
       sustain: 0.1,
       release: 0.08,
       baseFrequency: 140,
-      octaves: 3.2,
+      octaves: 2.25,
     },
   }).connect(bassGain);
   const sub = new Tone.Synth({
     context,
-    volume: -19,
+    volume: -14,
     oscillator: { type: "sine" },
-    envelope: { attack: 0.005, decay: 0.16, sustain: 0.12, release: 0.08 },
+    envelope: { attack: 0.012, decay: 0.22, sustain: 0.4, release: 0.08 },
   }).connect(bassGain);
   const arpPan = new Tone.Panner({ context, pan: 0.18 }).connect(delay);
   const pluck = new Tone.Synth({
@@ -115,12 +122,21 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
       const { voice, duration, velocity } = cue,
         brightness = cue.brightness ?? 0.6;
       if (voice === "lead") {
-        leadPan.pan.setValueAtTime(Math.max(-0.2, Math.min(0.2, cue.pan ?? 0)), time);
-        delay.wet.setValueAtTime(Math.max(0.1, Math.min(0.35, cue.echo ?? 0.22)), time);
-        leadFilter.frequency.setValueAtTime(900 + brightness * 4900, time);
-        lead.triggerAttackRelease((cue.notes ?? [cue.note]).map(hz), duration, time, velocity);
-      } else if (voice === "pad") {
-        padFilter.frequency.setValueAtTime(800 + brightness * 1500, time);
+        leadPan.pan.setTargetAtTime(Math.max(-0.2, Math.min(0.2, cue.pan ?? 0)), time, 0.08);
+        delay.wet.setTargetAtTime(Math.max(0.1, Math.min(0.35, cue.echo ?? 0.22)), time, 0.08);
+        leadFilter.frequency.setTargetAtTime(720 + brightness * 4100, time, 0.035);
+        // Share the lead's power between the two octaves at the drop.
+        const notes = cue.notes ?? [cue.note];
+        lead.triggerAttackRelease(
+          notes.map(hz),
+          duration,
+          time,
+          velocity / Math.sqrt(notes.length),
+        );
+      } else if (voice === "pulse")
+        pulse.triggerAttackRelease(hz(cue.note), duration, time, velocity);
+      else if (voice === "pad") {
+        padFilter.frequency.setValueAtTime(420 + brightness * 1100, time);
         pad.triggerAttackRelease((cue.notes ?? [cue.note]).map(hz), duration, time, velocity);
       } else if (voice === "organ") {
         organ.triggerAttackRelease((cue.notes ?? [cue.note]).map(hz), duration, time, velocity);
@@ -141,6 +157,7 @@ export function createMelodic(context: Tone.BaseContext, output: Tone.InputNode)
     dispose() {
       for (const node of [
         lead,
+        pulse,
         leadPan,
         leadFilter,
         pad,

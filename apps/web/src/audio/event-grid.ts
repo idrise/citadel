@@ -1,4 +1,4 @@
-import { HARMONY } from "./arrangement";
+import { harmonyAt } from "./arrangement";
 import { SIXTEENTH, type MusicCue } from "./music-types";
 
 export interface GridAnchor {
@@ -15,16 +15,16 @@ export function nextGrid(now: number, anchor: GridAnchor, steps = 0.5) {
   const index = Math.ceil(((now - anchor.time) / SIXTEENTH + anchor.step) / steps - 1e-9) * steps;
   return { time: anchor.time + (index - anchor.step) * SIXTEENTH, step: index };
 }
-function inHarmony(note: number, step: number) {
-  const chord = HARMONY[((Math.floor(step / 16) % 4) + 4) % 4]!;
+function inHarmony(note: number, chord: ReturnType<typeof harmonyAt>) {
   const tones = chord.scale.flatMap((pitch) => [pitch - 12, pitch, pitch + 12]);
   return tones.reduce((best, pitch) =>
     Math.abs(pitch - note) < Math.abs(best - note) ? pitch : best,
   );
 }
 
-/** Short impacts snap to 32nds (<=55ms); success/arrival responses use the following eighth. */
-export function createEventConductor() {
+/** Short impacts snap to 32nds (under 59ms plus 5ms scheduling lead); success/arrival responses use the following eighth. */
+export function createEventConductor(variant = 0) {
+  const chordAt = (step: number) => harmonyAt(Math.max(0, Math.floor(step / 16)), variant);
   let lastTic = -Infinity;
   const lastGesture = new Map<string, number>();
   return {
@@ -57,7 +57,7 @@ export function createEventConductor() {
         )
           continue;
         if (spacing) lastGesture.set(source.voice, grid.time);
-        const chord = HARMONY[((Math.floor(grid.step / 16) % 4) + 4) % 4]!;
+        const chord = chordAt(grid.step);
         if (source.voice === "success" || source.voice === "victory") {
           result.push({
             cue: {
@@ -90,7 +90,14 @@ export function createEventConductor() {
           result.push({
             cue: {
               ...source,
-              note: source.voice === "damage" ? chord.bass + 12 : inHarmony(source.note, grid.step),
+              note:
+                source.voice === "damage"
+                  ? chord.bass + 12
+                  : source.voice === "ricochet"
+                    ? chord.bass + 36
+                    : source.voice === "serve"
+                      ? chord.bass + 24
+                      : inHarmony(source.note, chord),
             },
             ...grid,
           });
@@ -99,7 +106,7 @@ export function createEventConductor() {
             result.push({
               cue: {
                 voice: "answer",
-                note: inHarmony(source.note + 7, answer.step),
+                note: inHarmony(source.note + 7, chordAt(answer.step)),
                 duration: SIXTEENTH * 1.3,
                 velocity: 0.28,
               },

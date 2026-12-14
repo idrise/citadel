@@ -7,6 +7,7 @@ export interface MusicEngine {
     updateIntervalMs: number;
     running: boolean;
   };
+  setAmbient?: (ambient: boolean) => void;
   setMix?: (music: number, effects: number) => void;
   steer?: (velocity: number, position: number) => void;
   play: (cues: readonly MusicCue[]) => void;
@@ -19,6 +20,7 @@ export interface MusicEngine {
 export type EngineLoader = (
   context: AudioContext,
   onStep: (step: number) => readonly MusicCue[],
+  variant: number,
 ) => Promise<MusicEngine>;
 export type MusicStatus =
   | "waiting"

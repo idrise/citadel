@@ -31,7 +31,7 @@ async function outputLevel(page: Page) {
   });
 }
 
-test("synthesised music unlocks on Play, becomes audible, pauses, mutes, and closes on restart", async ({
+test("music unlocks on the title, pauses, mutes and keeps the same clock across restarts", async ({
   page,
 }) => {
   test.setTimeout(60000);
@@ -70,6 +70,12 @@ test("synthesised music unlocks on Play, becomes audible, pauses, mutes, and clo
       () => (window as unknown as { audioReview: AudioReview }).audioReview.contexts.length,
     ),
   ).toBe(0);
+  await page.keyboard.press("Shift");
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect.poll(() => outputLevel(page), { timeout: 10000 }).toBeGreaterThan(0.0005);
+  const clock = await page.evaluateHandle(
+    () => (window as unknown as { audioReview: AudioReview }).audioReview.contexts[0]!,
+  );
   await play(page);
   await expect(page.getByLabel("Music status", { exact: true })).toHaveText("playing");
   await expect.poll(() => outputLevel(page), { timeout: 10000 }).toBeGreaterThan(0.002);
@@ -86,15 +92,18 @@ test("synthesised music unlocks on Play, becomes audible, pauses, mutes, and clo
   await page.getByLabel("Music volume", { exact: true }).fill("0.25");
   await restartGame(page);
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        (window as unknown as { audioReview: AudioReview }).audioReview.contexts.every(
-          (context) => context.state === "closed",
-        ),
-      ),
-    )
-    .toBe(true);
+  await expect(page.getByLabel("Music status", { exact: true })).toHaveText("playing");
+  await expect.poll(() => outputLevel(page)).toBeGreaterThan(0.0005);
+  expect(await clock.evaluate((ctx) => ctx.state)).toBe("running");
+  expect(
+    await page.evaluate(
+      (ctx) =>
+        (window as unknown as { audioReview: AudioReview }).audioReview.contexts
+          .filter((c) => c.state === "running")
+          .every((c) => c === ctx),
+      clock,
+    ),
+  ).toBe(true);
   await openSettings(page);
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem("citadel.solo.v1")!).settings),
@@ -141,4 +150,46 @@ test("an arriving second ball introduces the second musical layer in the real au
     timeout: 12000,
   });
   await expect(page.getByLabel("Music layers", { exact: true })).toHaveText("2", { timeout: 4000 });
+});
+
+test("the soundtrack plays recorded vocals automatically even with an old disabled preference", async ({
+  page,
+}) => {
+  const loaded = new Set<string>();
+  page.on("response", (response) => {
+    if (response.ok() && response.url().endsWith(".wav")) loaded.add(response.url());
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "citadel.solo.v1",
+      JSON.stringify({ version: 1, settings: { vocals: false } }),
+    );
+    const decoded = new WeakSet<AudioBuffer>();
+    const decode = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "decodeAudioData")!
+      .value as typeof BaseAudioContext.prototype.decodeAudioData;
+    BaseAudioContext.prototype.decodeAudioData = async function (...args) {
+      const buffer = await decode.apply(this, args);
+      decoded.add(buffer);
+      return buffer;
+    };
+    const start = Object.getOwnPropertyDescriptor(AudioBufferSourceNode.prototype, "start")!
+      .value as typeof AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer && decoded.has(this.buffer))
+        document.documentElement.dataset.recordedTake = "true";
+      return start.apply(this, args);
+    };
+  });
+  await page.goto("./");
+  await play(page);
+  await expect(page.getByLabel("Music status", { exact: true })).toHaveText("playing");
+  await expect.poll(() => loaded.size).toBe(7);
+  await expect(page.locator("html")).toHaveAttribute("data-recorded-take", "true", {
+    timeout: 10000,
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Spoken vocals", includeHidden: true }),
+  ).toHaveCount(0);
 });

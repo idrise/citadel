@@ -1,5 +1,5 @@
 /** Request media playback routing before opening Web Audio (Safari otherwise uses ambient audio).
- * Keep ownership local so closing/retrying a round restores the page's previous session policy. */
+ * Keep ownership local so closing the game restores the page's previous session policy. */
 interface AudioSession {
   type: string;
 }

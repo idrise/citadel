@@ -13,16 +13,16 @@ export function createReactiveVoices(
     voice: Tone.Synth,
     maxPolyphony: 4,
     options: {
-      volume: -11,
+      volume: -14,
       oscillator: { type: "triangle" },
-      envelope: { attack: 0.015, decay: 0.2, sustain: 0.25, release: 0.12 },
+      envelope: { attack: 0.047, decay: 0.27, sustain: 0.28, release: 0.18 },
     },
   }).connect(pan);
   const acid = new Tone.MonoSynth({
     context,
     volume: -17,
     oscillator: { type: "square" },
-    filter: { type: "lowpass", Q: 4, rolloff: -24 },
+    filter: { type: "lowpass", Q: 2.3, rolloff: -24 },
     envelope: { attack: 0.002, decay: 0.12, sustain: 0.05, release: 0.05 },
     filterEnvelope: {
       attack: 0.002,
@@ -30,7 +30,7 @@ export function createReactiveVoices(
       sustain: 0,
       release: 0.04,
       baseFrequency: 220,
-      octaves: 3.5,
+      octaves: 2.4,
     },
   }).connect(output);
   const brass = new Tone.PolySynth({
@@ -40,8 +40,8 @@ export function createReactiveVoices(
     options: {
       volume: -16,
       harmonicity: 1,
-      modulationIndex: 2.4,
-      envelope: { attack: 0.018, decay: 0.16, sustain: 0.12, release: 0.13 },
+      modulationIndex: 1.25,
+      envelope: { attack: 0.13, decay: 0.33, sustain: 0.25, release: 0.22 },
       modulationEnvelope: { attack: 0.03, decay: 0.12, sustain: 0.2, release: 0.1 },
     },
   }).connect(output);

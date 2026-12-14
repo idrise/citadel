@@ -2,6 +2,9 @@ import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
+import { SIXTEENTH } from "../apps/web/src/audio/music-types.ts";
+import { installVirtualBrowserControls } from "../tests/virtual-input.ts";
+
 const directory = process.argv[2] ?? "/tmp/citadel-club-review";
 const origin = process.argv[3] ?? "http://127.0.0.1:5173";
 const path = fileURLToPath(new URL("./music-preview.ts", import.meta.url));
@@ -10,6 +13,7 @@ const browser = await chromium.launch({ channel: "chromium" });
 try {
   const page = await browser.newPage(),
     errors = [];
+  await page.addInitScript(installVirtualBrowserControls);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/__club-audio", (route) =>
     route.fulfill({ contentType: "text/html", body: "<body></body>" }),
@@ -20,7 +24,7 @@ try {
     {
       name: "drums",
       options: {
-        duration: (64 * 60) / 136 / 4,
+        duration: 64 * SIXTEENTH,
         startStep: 64,
         hits: false,
         voices: ["kick", "hat", "openHat", "clap", "snare", "crash"],
@@ -29,7 +33,7 @@ try {
     {
       name: "bass",
       options: {
-        duration: (64 * 60) / 136 / 4,
+        duration: 64 * SIXTEENTH,
         startStep: 64,
         hits: false,
         voices: ["bass", "sub"],
@@ -38,10 +42,10 @@ try {
     {
       name: "melody",
       options: {
-        duration: (64 * 60) / 136 / 4,
+        duration: 64 * SIXTEENTH,
         startStep: 64,
         hits: false,
-        voices: ["lead", "pad", "arp"],
+        voices: ["lead", "pulse", "pad", "arp"],
       },
     },
     { name: "club-preview", options: { duration: 74, hits: true } },
@@ -59,7 +63,7 @@ try {
       name: "loss-mix",
       options: { duration: 5, demo: "loss", startStep: 256, balls: 4, hits: false },
     },
-    { name: "layers", options: { duration: (256 * 60) / 136 / 4, demo: "layers", hits: false } },
+    { name: "layers", options: { duration: 256 * SIXTEENTH, demo: "layers", hits: false } },
   ];
   for (const { name, options } of cases) {
     console.log(`Rendering ${name} (${options.duration}s)`);

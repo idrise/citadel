@@ -241,12 +241,12 @@ it("plays the four start sounds once through effects, without replaying a frozen
   music.observe(frame, [], { text: "GO!", age: 0 });
   const cues = vi.mocked(engine.play).mock.calls.flatMap(([cues]) => cues);
   expect(cues.map((cue) => [cue.voice, cue.note])).toEqual([
-    ["countdown", 64],
-    ["countdown", 67],
+    ["countdown", 62],
     ["countdown", 69],
-    ["countdown", 69],
+    ["countdown", 74],
+    ["countdown", 62],
   ]);
-  expect(cues.at(-1)?.notes).toEqual([69, 76, 81]);
+  expect(cues.at(-1)?.notes).toEqual([62, 69, 74]);
   music.configure({ music: true, musicVolume: 0.4, effectsVolume: 0 });
   music.observe(frame, [], { text: "3", age: 0 });
   expect(engine.play).toHaveBeenLastCalledWith([]);
@@ -327,3 +327,31 @@ it("exports bounded context changes, optional native underruns, and scheduling c
   expect(music.diagnostics().contextChanges).toHaveLength(64);
   music.dispose();
 });
+
+it.each([0, 1])(
+  "keeps one clock through title, result and new seat after winner %i",
+  async (winner) => {
+    const { music, host, deps, engine } = fixture();
+    engine.setAmbient = vi.fn();
+    music.setAmbient(true);
+    music.setPlaying(true);
+    music.unlock();
+    await flush();
+    expect(engine.setAmbient).toHaveBeenLastCalledWith(true);
+    music.setAmbient(false);
+    music.observe(frame, [hit, { ...hit, type: "victory", id: 1, seat: winner }]);
+    expect(engine.finish).toHaveBeenCalledWith(winner === 0);
+    host.currentTime = 10;
+    music.setPlaying(true);
+    expect(music.snapshot()).toMatchObject({ ambient: true, status: "playing" });
+    music.resetRound(1);
+    music.setAmbient(false);
+    music.observe(frame, [{ ...hit, seat: 1 }]);
+    expect(music.snapshot()).toMatchObject({ seat: 1, streak: 1, ambient: false });
+    expect(engine.setPlaying).toHaveBeenCalledOnce();
+    expect(deps.createContext).toHaveBeenCalledOnce();
+    expect(host.close).not.toHaveBeenCalled();
+    music.dispose();
+    expect(host.close).toHaveBeenCalledOnce();
+  },
+);

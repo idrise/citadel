@@ -1,3 +1,4 @@
+import { harmonyVariant } from "./arrangement";
 import { playbackStats } from "./playback-stats";
 import {
   createPlaybackContext,
@@ -9,7 +10,7 @@ import { createMusicDirector, type MusicFrame } from "./director";
 import type { EngineLoader, MusicEngine, MusicStatus } from "./ports";
 import type { GameEvent } from "../simulation/types";
 import type { LevelStartCue, LevelStartText } from "../session/level-start-cue";
-import type { MusicCue } from "./music-types";
+import type { MusicCue, MusicVisuals } from "./music-types";
 import { VICTORY_TAIL_SECONDS } from "./victory-outro";
 
 interface Dependencies {
@@ -18,19 +19,19 @@ interface Dependencies {
 }
 const defaults: Dependencies = {
   createContext: createPlaybackContext,
-  load: async (context, onStep) =>
-    (await import("./tone-engine")).createToneEngine(context, onStep),
+  load: async (context, onStep, variant) =>
+    (await import("./tone-engine")).createToneEngine(context, onStep, { variant }),
 };
 const START_SOUNDS: Record<LevelStartText, MusicCue> = {
-  "3": { voice: "countdown", note: 64, duration: 0.07, velocity: 0.58 },
-  "2": { voice: "countdown", note: 67, duration: 0.08, velocity: 0.63 },
-  "1": { voice: "countdown", note: 69, duration: 0.1, velocity: 0.7 },
-  "GO!": { voice: "countdown", note: 69, notes: [69, 76, 81], duration: 0.21, velocity: 0.85 },
+  "3": { voice: "countdown", note: 62, duration: 0.07, velocity: 0.58 },
+  "2": { voice: "countdown", note: 69, duration: 0.08, velocity: 0.63 },
+  "1": { voice: "countdown", note: 74, duration: 0.1, velocity: 0.7 },
+  "GO!": { voice: "countdown", note: 62, notes: [62, 69, 74], duration: 0.21, velocity: 0.85 },
 };
 
 /** Owns gesture unlocking, lazy loading and teardown. Audio failure never interrupts the match. */
 export function createGameMusic(seed: number, humanSeat: number, dependencies = defaults) {
-  const director = createMusicDirector(humanSeat, seed);
+  let director = createMusicDirector(humanSeat, seed);
   let context: AudioContext | null = null;
   let engine: MusicEngine | null = null;
   let loading: Promise<void> | null = null;
@@ -42,6 +43,7 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
   let effectsVolume = 0.45;
   let scoreEnabled = true;
   let wanted = false;
+  let ambient = false;
   let applied = "";
   let appliedMix = "";
   let endingUntil = 0;
@@ -106,7 +108,7 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
   };
   return {
     unlock() {
-      if (!enabled || disposed) return;
+      if (!enabled || disposed || (unlocked && contextRunning(context) && !failed)) return;
       try {
         // Native resume runs inside the Play/Resume click, before any dynamic import awaits.
         context ??= dependencies.createContext();
@@ -126,13 +128,14 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
           })
           .catch(fail);
         loading ??= dependencies
-          .load(host, (step) => director.step(step))
+          .load(host, (step) => director.step(step), harmonyVariant(seed))
           .then((loaded) => {
             if (disposed) {
               loaded.dispose();
               return;
             }
             engine = loaded;
+            engine.setAmbient?.(ambient);
             sync();
           })
           .catch(() => {
@@ -159,6 +162,19 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
       } catch {
         fail();
       }
+    },
+    resetRound(seat: number) {
+      // Rebase match event IDs and phrases, retaining the engine's harmonic seed and clock.
+      humanSeat = seat;
+      director = createMusicDirector(seat, seed);
+      lastStartCue = null;
+      endingUntil = 0;
+      engine?.steer?.(0, 0);
+    },
+    setAmbient(value: boolean) {
+      if (ambient === value) return;
+      ambient = value;
+      engine?.setAmbient?.(value);
     },
     setPlaying(value: boolean) {
       wanted = value;
@@ -198,6 +214,7 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
             const won = victory.seat === humanSeat;
             endingUntil = (context?.currentTime ?? 0) + (won ? VICTORY_TAIL_SECONDS : 2);
             engine.steer?.(0, 0);
+            ambient = true;
             engine.finish(won);
           }
         } catch {
@@ -239,6 +256,7 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
         status: scoreEnabled ? status : ("off" as const),
         needsGesture: enabled && (failed || Boolean(wanted && context && !contextRunning(context))),
         ...director.snapshot(),
+        ambient,
       };
     },
     pulse() {
@@ -252,7 +270,7 @@ export function createGameMusic(seed: number, humanSeat: number, dependencies = 
         ? (engine?.pulse() ?? 0)
         : 0;
     },
-    visuals() {
+    visuals(): MusicVisuals {
       return enabled &&
         scoreEnabled &&
         (wanted || endingUntil > (context?.currentTime ?? 0)) &&

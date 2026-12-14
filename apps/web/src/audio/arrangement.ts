@@ -1,4 +1,3 @@
-import { isHomeBar } from "./phrasing";
 import type { MusicSection } from "./music-types";
 
 /** Original club structure: a short mix-in, groove, melodic space, tension and a real release. */
@@ -56,23 +55,30 @@ export function arrangementAt(step: number) {
   };
 }
 
-// Dm9 / Bbmaj7 / Fadd9 / Csus2. Voicings and themes are authored for Citadel.
+// Dm(add9), B-flat maj7, Gm9 and Cadd9 all hold D in the upper voices.
+// The lead's D, A and high D occupy the same slots throughout.
 export const HARMONY = [
-  { bass: 38, pad: [50, 57, 60, 65], scale: [62, 65, 67, 69, 72, 74, 77], shell: [65, 72] },
-  { bass: 34, pad: [46, 53, 57, 62], scale: [62, 65, 69, 70, 74, 77, 81], shell: [62, 69] },
-  { bass: 41, pad: [53, 60, 65, 69], scale: [60, 65, 67, 69, 72, 77, 81], shell: [60, 69] },
-  { bass: 36, pad: [48, 55, 60, 62], scale: [60, 62, 65, 67, 72, 74, 79], shell: [62, 67] },
+  { bass: 38, pad: [50, 53, 57, 64], scale: [62, 64, 65, 69, 72, 74, 77], shell: [65, 69] },
+  { bass: 34, pad: [46, 53, 57, 62], scale: [62, 65, 67, 69, 72, 74, 77], shell: [62, 69] },
+  { bass: 43, pad: [46, 53, 57, 62], scale: [62, 65, 67, 69, 72, 74, 77], shell: [65, 69] },
+  { bass: 36, pad: [48, 55, 62, 64], scale: [62, 64, 67, 69, 72, 74, 79], shell: [62, 67] },
 ] as const;
+export function harmonyVariant(seed: number) {
+  return ((seed ^ (seed >>> 16)) >>> 0) % 4;
+}
 export type Arrangement = ReturnType<typeof arrangementAt>;
 
-/** Phrase-level substitutions and inversions, all in the same D-minor tonal family. */
+const CHANGES = [
+  [0, 1, 0, 3],
+  [0, 2, 0, 1],
+  [0, 1, 2, 3],
+  [0, 3, 1, 2],
+] as const;
 export function harmonyAt(bar: number, variant = 0) {
-  const journey = [
-    0, 1, 2, 3, 0, 2, 1, 3, 1, 2, 0, 3, 2, 1, 3, 0, 0, 1, 3, 2, 1, 0, 2, 3, 2, 3, 1, 0, 1, 2, 3, 0,
-  ];
-  const chord =
-    HARMONY[isHomeBar(bar) ? bar % 4 : journey[(((bar + variant * 4) % 32) + 32) % 32]!]!;
-  const inversion = Math.floor(bar / 8) % 3;
+  const cycle = Math.floor(bar / 8);
+  const changes = CHANGES[(cycle + variant) % CHANGES.length]!;
+  const chord = HARMONY[changes[Math.floor(bar / 2) % 4]!]!;
+  const inversion = cycle % 3;
   const pad = chord.pad.map((note, i) => note + (i < inversion ? 12 : 0)).sort((a, b) => a - b);
   return { ...chord, pad };
 }

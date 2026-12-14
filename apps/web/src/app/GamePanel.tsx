@@ -97,6 +97,7 @@ export function GamePanel({
     ballOwners: new Map(),
     music: {
       status: "idle",
+      ambient: true,
       needsGesture: false,
       section: "intro",
       energy: 0.45,
