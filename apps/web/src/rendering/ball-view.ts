@@ -1,3 +1,4 @@
+import type { BallReflections } from "./ball-reflections";
 import { createBallTrail } from "./ball-trail";
 import { createReadyCharge } from "./ready-charge";
 import type { EffectsQuality } from "./quality";
@@ -36,7 +37,7 @@ type Departure = {
 };
 const WARP_TRAIL_COLOUR = new Color(0xe1bfff);
 
-export function createBallView(root: Group) {
+export function createBallView(root: Group, orbs?: BallReflections) {
   const sphere = new SphereGeometry(BALL_VISUAL_RADIUS, 24, 16);
   const trailSphere = new SphereGeometry(BALL_VISUAL_RADIUS, 8, 6);
   const makeBall = () => {
@@ -127,6 +128,7 @@ export function createBallView(root: Group) {
       hide = false,
       quality: EffectsQuality = "high",
       dt = FIXED_DT,
+      serveTimeout?: number,
     ) {
       if (state.phase === "finished" && lastPhase !== "finished") depart();
       const drawing = !hide && state.phase !== "finished";
@@ -257,17 +259,39 @@ export function createBallView(root: Group) {
         view.trail.count = count;
         view.trail.visible = count > 0;
         for (let part = 0; part < count; part++) {
-          scale.setScalar(Math.max(0, 1 - part / Math.max(1, count)) * 0.8);
-          matrix.makeTranslation(view.samples[part * 2]!, 0.58, view.samples[part * 2 + 1]!);
-          matrix.scale(scale);
+          const x = view.samples[part * 2]!,
+            z = view.samples[part * 2 + 1]!;
+          const previous = Math.max(0, part - 1) * 2;
+          const dx = view.samples[previous]! - x,
+            dz = view.samples[previous + 1]! - z;
+          const width = (1 - part / count) * 0.8;
+          // Join sparse mobile samples along the actual path, including curves.
+          scale.set(width + Math.hypot(dx, dz) / (2 * BALL_VISUAL_RADIUS), width, width);
+          matrix
+            .makeRotationY(-Math.atan2(dz, dx))
+            .scale(scale)
+            .setPosition(x + dx * 0.5, 0.58, z + dz * 0.5);
           view.trail.setMatrixAt(part, matrix);
         }
         view.trail.instanceMatrix.needsUpdate = count > 0;
       });
-      charge.update(state, reduced, hide, quality, (id) => {
-        const view = balls.find((item) => item.id === id && !item.departure);
-        return view ? view.appearance * view.appearance * (3 - 2 * view.appearance) : 0;
-      });
+      if (orbs) {
+        orbs.reset();
+        if (!reduced && quality !== "low")
+          for (const { mesh, material } of balls)
+            if (mesh.visible) orbs.add(mesh.position, mesh.scale.x, material.color);
+      }
+      charge.update(
+        state,
+        reduced,
+        hide,
+        quality,
+        (id) => {
+          const view = balls.find((item) => item.id === id && !item.departure);
+          return view ? view.appearance * view.appearance * (3 - 2 * view.appearance) : 0;
+        },
+        serveTimeout,
+      );
       lastTick = state.tick;
     },
   };

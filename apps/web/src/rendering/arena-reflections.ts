@@ -4,6 +4,7 @@ import { polygonEdges } from "../simulation/polygon";
 import { createFloorReflection, createFrostedReflection } from "./floor-reflection";
 import { WALL_PANEL_HEIGHT, WALL_PANEL_CENTRE_Y } from "./wall-section";
 
+const GLASS_REFLECTANCE = 0.42;
 /** A bounded pool of planar captures follows the same moving boundary as the walls. */
 export function createArenaReflections(
   humanSeat: number,
@@ -13,7 +14,7 @@ export function createArenaReflections(
 ) {
   const floor = createFloorReflection(mobile ? 256 : 512);
   const walls = Array.from({ length: mobile ? 0 : 12 }, () =>
-    createFrostedReflection(1, WALL_PANEL_HEIGHT, 256, 0.25),
+    createFrostedReflection(1, WALL_PANEL_HEIGHT, 256, GLASS_REFLECTANCE),
   );
   walls.forEach((reflection) => {
     reflection.mesh.name = "wall-reflection";
@@ -46,7 +47,7 @@ export function createArenaReflections(
       mesh.visible = !reduced && visible[index]! && (index === 0 || wallGain > 0.001);
       if (index > 0)
         (mesh.material as import("three").ShaderMaterial).uniforms.reflectionOpacity!.value =
-          0.25 * wallGain;
+          GLASS_REFLECTANCE * wallGain;
     });
   let previousSeat = humanSeat;
   const update = (

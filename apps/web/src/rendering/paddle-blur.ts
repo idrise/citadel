@@ -33,7 +33,7 @@ export function createPaddleBlur(root: Group, paddles: readonly Mesh[]) {
       mesh.visible = false;
       mesh.renderOrder = -1;
       const edges = createFeatureEdges(paddle.geometry, SEATS[seat]!.colour, {
-        width: 4.5,
+        width: 3.3,
         power: 1.5,
         opacity,
       });
@@ -82,7 +82,7 @@ export function createPaddleBlur(root: Group, paddles: readonly Mesh[]) {
                 );
               }
             const edges = createFeatureEdges(geometry, SEATS[player.id]!.colour, {
-              width: 4.5,
+              width: 3.3,
               power: 1.5,
               opacity: [0.2, 0.14, 0.09, 0.05][ghosts[player.id]!.indexOf(mesh)]!,
             });

@@ -1,3 +1,4 @@
+import { HEX_GRID } from "./hex-grid";
 import {
   Color,
   ExtrudeGeometry,
@@ -26,16 +27,16 @@ function createGravityPickupOrb() {
       .replace("#include <common>", "#include <common>\nvarying vec2 orbGrid;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\norbGrid = uv;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 orbGrid;")
+      .replace("#include <common>", `#include <common>\nvarying vec2 orbGrid;\n${HEX_GRID}`)
       .replace(
         "#include <emissivemap_fragment>",
         `
         #include <emissivemap_fragment>
-        vec2 grid = orbGrid * vec2(12.0, 8.0);
-        vec2 edge = abs(fract(grid + 0.5) - 0.5);
-        vec2 aa = max(fwidth(grid), vec2(0.001));
-        vec2 lines = 1.0 - smoothstep(vec2(0.045), vec2(0.045) + aa, edge);
-        float line = max(lines.x * smoothstep(0.02, 0.12, min(orbGrid.y, 1.0 - orbGrid.y)), lines.y);
+        // Whole columns meet across the UV seam. Fade into solid violet at the poles.
+        vec2 grid = orbGrid * vec2(8.0, 4.0);
+        float pixel = clamp(length(fwidth(grid)) * 0.65, 0.08, 0.25);
+        float line = hexJoint(hexOffset(grid), pixel)
+          * smoothstep(0.0, 0.18, min(orbGrid.y, 1.0 - orbGrid.y));
         totalEmissiveRadiance *= 0.04 + line * 0.96;
       `,
       );

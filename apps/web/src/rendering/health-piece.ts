@@ -24,6 +24,8 @@ export function createHealthFactory(colour: number) {
   capGeometry.dispose();
   baseGeometry.dispose();
   const bodyMaterial = frostedMaterial(0x283442);
+  bodyMaterial.roughness = 0.52;
+  bodyMaterial.color.lerp(new Color(colour), 0.18);
   const capMaterial = frostedMaterial(0x354150);
   // Broad matte trim keeps a centred point light from reading as a glowing
   // filled cap on only the middle piece. Neon outlines provide the emphasis.

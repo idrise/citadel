@@ -72,3 +72,15 @@ it("keeps trim matte while retaining the body's metal and neon outline", () => {
   expect(trim.children[0]!.name).toBe("feature-edges");
   disposeScene(piece);
 });
+
+it("uses a continuous satin body for pickups and fortresses, with the only neon trim at the rims", () => {
+  for (const colour of [0xe5ff9b, 0xff5c46]) {
+    const piece = createHealthFactory(colour)();
+    const body = piece.children[0] as Mesh;
+    const surface = body.material as MeshPhysicalMaterial;
+    expect(Object.hasOwn(surface, "onBeforeCompile")).toBe(false);
+    expect(surface.roughness).toBeGreaterThan(0.4);
+    expect(body.children).toHaveLength(1);
+    disposeScene(piece);
+  }
+});

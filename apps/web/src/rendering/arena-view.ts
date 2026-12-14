@@ -1,8 +1,8 @@
+import { createInductionCourt } from "./induction-court";
 import { protectionPulse } from "./health-protection";
 import { MAX_PLAYERS } from "../simulation/player-count";
 import type { TitleFrame } from "./title-transition";
 import { morphPosts, type PostReveal } from "../simulation/arena-transition";
-import type { Vec2 } from "../simulation/vector";
 import { resizePaddle } from "./paddle-shape";
 import { createLevelIntro } from "./level-intro";
 import type { CreateLettering } from "./textured-lettering";
@@ -50,10 +50,11 @@ export interface ViewOptions {
   ballOwners?: ReadonlyMap<number, number>;
   menu?: SceneMenuState;
   quality?: EffectsQuality;
+  serveTimeout?: number;
   musicPulse?: number;
+  musicPitches?: Float32Array | undefined;
   musicWave?: number;
   actorScales?: readonly number[];
-  actorMarks?: readonly Vec2[];
   actorPieceScales?: readonly (readonly number[])[];
   actorProtection?: readonly number[];
   railGain?: number;
@@ -83,8 +84,10 @@ export function createArenaView(
   let titleRise = 0;
   const gravity = createGravityWarpView(stage.root);
   const reflection = createArenaReflections(humanSeat, initial, mobile, gravity.grid);
-  stage.root.add(...reflection.meshes);
-  const balls = createBallView(stage.root);
+  const court = createInductionCourt(reflection.meshes[0]!.geometry);
+  court.walls.attach(stage.base, stage.orbs);
+  stage.root.add(...reflection.meshes, court.mesh);
+  const balls = createBallView(stage.root, stage.orbs);
   const supplies = createSupplyView(stage.root);
   const shields = createPickupShieldView(stage.root);
   const guide = createAimGuide(stage.root);
@@ -113,17 +116,13 @@ export function createArenaView(
           protection: [...lastProtection],
           ...(frame.state.morph ? { posts: morphPosts(frame.state.morph) } : {}),
         };
-      const positions = (distance: number) =>
-        createArena(MAX_PLAYERS).fortresses.map((template) => {
-          const home = frame.state.arena.fortresses.find((f) => f.id === template.id) ?? template;
-          return {
-            x: home.anchor.x + Math.cos(home.direction) * distance,
-            y: home.anchor.y + Math.sin(home.direction) * distance,
-          };
-        });
-      const marks = positions(0.9),
-        lights = positions(2.7);
-      marks[ending.winner] = ending.centre;
+      const lights = createArena(MAX_PLAYERS).fortresses.map((template) => {
+        const home = frame.state.arena.fortresses.find((f) => f.id === template.id) ?? template;
+        return {
+          x: home.anchor.x + Math.cos(home.direction) * 2.7,
+          y: home.anchor.y + Math.sin(home.direction) * 2.7,
+        };
+      });
       lights[ending.winner] = ending.light;
       return {
         ...frame,
@@ -131,7 +130,6 @@ export function createArenaView(
         posts: ending.posts,
         railGain: 0,
         victoryFraming: ending.progress,
-        marks,
         lights,
         state: {
           ...frame.state,
@@ -160,7 +158,9 @@ export function createArenaView(
       supplies.reset(animate);
       paddleBlur.reset();
       if (animate) balls.depart();
-      else effects.reset();
+      else {
+        effects.reset();
+      }
     },
     get displayArena() {
       return displayArena;
@@ -220,6 +220,10 @@ export function createArenaView(
         ? Math.min(1, titleRise + Math.max(0, dt) / 0.55)
         : Math.max(0, titleRise - Math.max(0, dt) / 0.22);
       if (options.reducedEffects) titleRise = titleMode ? 1 : 0;
+      court.place(reflection.meshes[0]!.geometry);
+      const courtDt = options.menu?.settings?.open ? 0 : dt;
+      court.advance(courtDt, options.reducedEffects);
+      court.walls.update(courtDt, options.reducedEffects, options.musicPulse, options.musicPitches);
       titleSign.update(
         "CITADEL",
         1,
@@ -245,27 +249,15 @@ export function createArenaView(
         options.menu?.debug,
       );
       supplies.update(state, dt, options.reducedEffects, onSupplyArrival, options.humanSeat);
-      gravity.update(state, dt);
+      gravity.update(state, courtDt, options.reducedEffects);
       shields.update(state, dt, options.reducedEffects);
       for (const rail of stage.rails) rail.mesh.visible = false;
-      for (const group of [...stage.paddles, ...stage.marks, ...stage.health.flat()])
-        group.visible = false;
+      for (const group of [...stage.paddles, ...stage.health.flat()]) group.visible = false;
       state.players.forEach((player) => {
         const appearance = options.actorScales?.[player.id] ?? 1;
         const home = fortress(player.id, state.arena);
         if (alive(player) && !ending)
           stage.rails[player.id]!.place(state.arena, home, appearance, options.railGain ?? 1);
-        const mark = stage.marks[player.id]!;
-        mark.visible = alive(player);
-        mark.scale.setScalar(appearance);
-        mark.position.set(
-          home.anchor.x + Math.cos(home.direction) * 0.9,
-          0.15,
-          home.anchor.y + Math.sin(home.direction) * 0.9,
-        );
-        const markPosition = options.actorMarks?.[player.id];
-        if (markPosition) mark.position.set(markPosition.x, 0.15, markPosition.y);
-        if (ending?.winner === player.id) mark.position.set(ending.centre.x, 0.15, ending.centre.y);
         const paddle = stage.paddles[player.id]!;
         resizePaddle(
           paddle,
@@ -297,6 +289,10 @@ export function createArenaView(
           piece.position.set(position.x, -(1 - gain) * 1.4, position.y);
           piece.scale.setScalar((appearance * gain * body.radius) / ARENA.pieceRadius);
         });
+        stage.banks[player.id]!.update(
+          stage.health[player.id]!,
+          paddle.visible && profile.reflections,
+        );
       });
       paddleBlur.update(
         state,
@@ -310,6 +306,7 @@ export function createArenaView(
       );
       for (const event of state.events) {
         if (event.id <= lastEvent) continue;
+        if (!options.reducedEffects) court.emit(event);
         effects.emit(event, options.reducedEffects, profile.shards, profile.sparks, state);
         lastEvent = event.id;
       }
@@ -322,6 +319,7 @@ export function createArenaView(
         (options.menu?.mode === "title" && !options.titleDemo) || options.menu?.mode === "level",
         options.quality,
         dt,
+        options.serveTimeout,
       );
       guide.hide();
       const defender = state.players[options.humanSeat];

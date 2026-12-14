@@ -529,6 +529,8 @@ export function createSession(
       preview: false,
       slowdown: settings.slowdown,
       reducedEffects: settings.reducedEffects,
+      musicPitches: settings.musicLights ? musicVisuals.pitches : undefined,
+      serveTimeout: settings.serveTimeout,
       musicPulse: settings.musicLights ? musicVisuals.pulse : 0,
       musicWave: settings.musicLights ? musicVisuals.phase : -1,
     };

@@ -109,7 +109,6 @@ export function createVictoryMorph(humanSeat: number) {
         winner: player.id,
         progress,
         light: mix(add(home.anchor, scale(unit(home.direction), 2.7)), targetCentre, progress),
-        centre: mix(add(home.anchor, scale(unit(home.direction), 0.9)), targetCentre, progress),
         paddle: {
           position: mix(home.anchor, targetPaddle, progress),
           angle: player.angle + angleDifference(targetAngle, player.angle) * progress,

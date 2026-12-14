@@ -14,7 +14,6 @@ export interface TitleFrame {
   scales: number[];
   yaw: number;
   moving: boolean;
-  marks?: Vec2[];
   lights?: Vec2[];
   pieceScales?: number[][];
   protection?: number[];
@@ -160,27 +159,21 @@ export function createTitleTransition() {
           }),
         };
       });
-      const positions = (distance: number, cached?: Vec2[]) =>
-        templates.map((template) => {
-          const a = before.arena.fortresses.find((f) => f.id === template.id) ?? template;
-          const b = state.arena.fortresses.find((f) => f.id === template.id) ?? a;
-          return mix(
-            born(template.id)
-              ? centre
-              : (cached?.[template.id] ??
-                  add(
-                    a.anchor,
-                    scale({ x: Math.cos(a.direction), y: Math.sin(a.direction) }, distance),
-                  )),
-            retired(template.id)
-              ? centre
-              : add(
-                  b.anchor,
-                  scale({ x: Math.cos(b.direction), y: Math.sin(b.direction) }, distance),
-                ),
-            t,
-          );
-        });
+      const cachedLights = transition.from.lights;
+      const lights = templates.map((template) => {
+        const a = before.arena.fortresses.find((f) => f.id === template.id) ?? template;
+        const b = state.arena.fortresses.find((f) => f.id === template.id) ?? a;
+        return mix(
+          born(template.id)
+            ? centre
+            : (cachedLights?.[template.id] ??
+                add(a.anchor, scale({ x: Math.cos(a.direction), y: Math.sin(a.direction) }, 2.7))),
+          retired(template.id)
+            ? centre
+            : add(b.anchor, scale({ x: Math.cos(b.direction), y: Math.sin(b.direction) }, 2.7)),
+          t,
+        );
+      });
       current = {
         posts: transition.stationaryOutline
           ? {
@@ -193,8 +186,7 @@ export function createTitleTransition() {
               transition.from.posts ?? { vertices: before.arena.vertices, lift: 1 },
               state.arena.vertices,
             ),
-        marks: positions(0.9, transition.from.marks),
-        lights: positions(2.7, transition.from.lights),
+        lights,
         railGain: (transition.from.railGain ?? 1) + (1 - (transition.from.railGain ?? 1)) * t,
         victoryFraming: (transition.from.victoryFraming ?? 0) * (1 - t),
         pieceScales: players.map((p) =>

@@ -13,7 +13,7 @@ import {
 import { MAX_LIVE_BALLS } from "../simulation/arena-tuning";
 import { serveDirection } from "../simulation/aim";
 import { sweepWalls } from "../simulation/collision";
-import type { MatchState } from "../simulation/types";
+import { DEFAULT_OPTIONS, type MatchState } from "../simulation/types";
 import type { EffectsQuality } from "./quality";
 import { SEATS } from "./palette";
 
@@ -63,6 +63,7 @@ export function createReadyCharge(root: Group) {
       hide = false,
       quality: EffectsQuality = "high",
       appearance: (id: number) => number = () => 1,
+      timeout = DEFAULT_OPTIONS.serveTimeout,
     ) {
       let rings = 0,
         arrows = 0;
@@ -77,17 +78,17 @@ export function createReadyCharge(root: Group) {
             ...sweepWalls(ball.position, aim, 1.5, state.arena).map((c) => c.time),
           );
           const pulse = reduced ? 1 : 0.9 + 0.1 * Math.sin(ball.age * Math.PI * 4);
-          const phase = (ball.age % 0.8) / 0.8;
+          const phase = Math.min(1, ball.age / Math.max(0.001, timeout));
           const count = reduced || quality === "low" ? 1 : 2;
           for (let part = 0; part < count; part++) {
-            const size = part === 0 ? pulse : 1.15 + phase * 0.95;
+            const size = part === 0 ? pulse : 2.1 - phase * 1.1;
             point.set(ball.position.x, 0.58 + part * 0.04, ball.position.y);
             scale.setScalar(size * appearance(ball.id));
             matrix.compose(point, flat, scale);
             ring.setMatrixAt(rings, matrix);
             colour
               .setHex(part === 0 ? 0xdaf7ff : SEATS[ball.seat]!.colour)
-              .multiplyScalar(part === 0 ? 1.8 : 1.5 * (1 - phase));
+              .multiplyScalar(part === 0 ? 1.8 : 0.7 + 1.3 * phase);
             ring.setColorAt(rings++, colour);
             const distance = 0.65 + part * 0.45;
             if (distance + 0.23 > limit) continue;

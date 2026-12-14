@@ -9,7 +9,7 @@ import type { PowerPickup } from "../simulation/types";
 import { createArenaView } from "./arena-view";
 import { disposeScene } from "./dispose-scene";
 import { protectionPulse } from "./health-protection";
-import { createWorldGrid, GRID_LINE_SHADER } from "./world-grid";
+import { HEX_GRID } from "./hex-grid";
 
 const options = { humanSeat: 0, preview: false, slowdown: false, reducedEffects: false };
 
@@ -80,12 +80,16 @@ it("places a steady shield on the live rail and shows the moving gravity well th
   const well = state.pickups!.gravity!;
   expect(grid.scale.toArray()).toEqual([well.radius, 1, well.radius]);
   expect(grid.material.uniforms.radius!.value).toBe(well.radius);
-  const exterior = createWorldGrid();
-  for (const spacing of ["minorSpacing", "majorSpacing"])
-    expect(grid.material.uniforms[spacing]!.value).toBe(exterior.material.uniforms[spacing]!.value);
-  expect(grid.material.fragmentShader).toContain(GRID_LINE_SHADER);
-  expect(exterior.material.fragmentShader).toContain(GRID_LINE_SHADER);
-  disposeScene(exterior);
+  const court = view.root.getObjectByName("induction-court") as Mesh<never, ShaderMaterial>;
+  expect(grid.material.fragmentShader).toContain(HEX_GRID);
+  expect(court.material.fragmentShader).toContain(HEX_GRID);
+  const opening = grid.material.uniforms.opacity!.value;
+  expect(opening).toBeGreaterThan(0);
+  expect(opening).toBeLessThan(0.5);
+  view.update(state, 0, options);
+  expect(grid.material.uniforms.opacity!.value).toBe(opening);
+  view.update(state, 0.14, options);
+  expect(grid.material.uniforms.opacity!.value).toBe(1);
   const depth = grid.material.uniforms.depth!.value as number;
   expect(depth).toBeGreaterThan(2);
 
@@ -130,3 +134,37 @@ it("has enough ball views for a full late-game Multiball wave", () => {
   view.dispose();
   disposeScene(view.root);
 });
+
+it.each([false, true])(
+  "fades an interrupted warp from its current pose through round exit (reduced %s)",
+  (reducedEffects) => {
+    const state = createMatch();
+    const view = createArenaView(0, state.arena);
+    state.phase = "playing";
+    state.supplies.push({ id: 1, kind: "gravity-warp", age: 2, position: { x: 2, y: 1 } });
+    collectSupply(state, state.balls[0]!, 1);
+    const grid = view.root.getObjectByName("gravity-deformed-grid") as Mesh<never, ShaderMaterial>;
+    const { depth, opacity } = grid.material.uniforms;
+    const config = { ...options, reducedEffects };
+    view.update(state, 0.07, config);
+    const height = depth!.value,
+      alpha = opacity!.value;
+    expect(height).toBeGreaterThan(0);
+    expect(alpha).toBeGreaterThan(0);
+    expect(alpha).toBeLessThan(1);
+    state.phase = "finished";
+    delete state.pickups;
+    view.update(state, 0, config);
+    expect(depth!.value).toBe(height);
+    view.update(state, 0.03, config);
+    expect(opacity!.value).toBeGreaterThan(0);
+    expect(opacity!.value).toBeLessThan(alpha);
+    expect(depth!.value).toBeLessThan(height);
+    expect(grid.position.toArray()).toEqual([2, 0, 1]);
+    view.update(state, 0.25, config);
+    expect(grid.visible).toBe(false);
+    expect(opacity!.value).toBe(0);
+    view.dispose();
+    disposeScene(view.root);
+  },
+);

@@ -268,3 +268,23 @@ it("shows a replacement Multiball at full pressure while the expired wave exits"
   expect(visible().every((mesh) => mesh.position.y === 0.58)).toBe(true);
   disposeScene(root);
 });
+it("joins sparse trail samples at their midpoints and follows diagonal flight", () => {
+  const root = new Group(),
+    view = createBallView(root),
+    state = createMatch();
+  state.phase = "playing";
+  const ball = state.balls[0]!;
+  Object.assign(ball, { phase: "active", position: { x: 0, y: 0 }, velocity: { x: 24, y: 12 } });
+  view.update(state, false, 3);
+  state.tick += 6;
+  ball.position = { x: 1.2, y: 0.6 };
+  view.update(state, false, 3);
+  const trail = root.children.find((m) => m.name === "ball-trail" && m.visible) as InstancedMesh;
+  const mat = new Matrix4();
+  trail.getMatrixAt(1, mat);
+  expect(mat.elements[12]).toBeCloseTo(0.9);
+  expect(mat.elements[14]).toBeCloseTo(0.45);
+  expect(mat.elements[2]! / mat.elements[0]!).toBeCloseTo(0.5);
+  expect(new Vector3().setFromMatrixScale(mat).x).toBeGreaterThan(mat.elements[5]!);
+  disposeScene(root);
+});

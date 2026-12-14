@@ -49,3 +49,19 @@ it("bounds sixteen simultaneous charges to two meshes and uses a static single r
   expect(root.children.every((m) => !m.visible)).toBe(true);
   disposeScene(root);
 });
+it("contracts the outer ring continuously until the configured automatic launch", () => {
+  const root = new Group(),
+    charge = createReadyCharge(root),
+    state = createMatch();
+  state.phase = "playing";
+  const ring = root.getObjectByName("ready-ball-halos") as InstancedMesh;
+  const sizes = [0, 0.79, 0.81, 1.5, 3].map((age) => {
+    state.balls[0]!.age = age;
+    charge.update(state, false, false, "high", undefined, 3);
+    return ring.instanceMatrix.array[16]!;
+  });
+  expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
+  expect(sizes[3]).toBeCloseTo(1.55);
+  expect(sizes[4]).toBeCloseTo(1);
+  disposeScene(root);
+});

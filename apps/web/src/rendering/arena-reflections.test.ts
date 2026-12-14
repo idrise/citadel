@@ -29,19 +29,19 @@ it("fades wall captures through a geometry-mode change and holds the gain while 
   const rear = view.meshes.slice(1).find((mesh) => mesh.visible)!;
   const opacity = () =>
     (rear.material as import("three").ShaderMaterial).uniforms.reflectionOpacity!.value as number;
-  expect(opacity()).toBe(0.25);
+  expect(opacity()).toBe(0.42);
   view.setFloorOnly(true, 0);
-  expect(opacity()).toBe(0.25);
+  expect(opacity()).toBe(0.42);
   view.setFloorOnly(true, 0.075);
-  expect(opacity()).toBeCloseTo(0.125);
+  expect(opacity()).toBeCloseTo(0.21);
   expect(rear.visible).toBe(true);
   view.setFloorOnly(true, 0.075);
   expect(opacity()).toBe(0);
   expect(rear.visible).toBe(false);
   view.setFloorOnly(false, 0.075);
-  expect(opacity()).toBeCloseTo(0.125);
+  expect(opacity()).toBeCloseTo(0.21);
   view.setFloorOnly(false, 0.075);
-  expect(opacity()).toBe(0.25);
+  expect(opacity()).toBe(0.42);
   view.dispose();
   view.meshes.forEach(disposeScene);
 });

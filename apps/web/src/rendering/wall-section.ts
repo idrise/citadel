@@ -29,3 +29,26 @@ export function createWallFoot(length: number) {
   geometry.translate(0, 0.14, WALL_THICKNESS / 2);
   return geometry;
 }
+
+/** Bevel towards the centre so both shoulders stay within the fitted post footprint. */
+export function createCornerPost() {
+  const half = 0.38,
+    bevel = 0.11;
+  const shape = new Shape();
+  shape.moveTo(-half, -half);
+  shape.lineTo(-half, half);
+  shape.lineTo(half, half);
+  shape.lineTo(half, -half);
+  shape.closePath();
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: POST_HEIGHT - 2 * bevel,
+    bevelEnabled: true,
+    bevelSize: bevel,
+    bevelThickness: bevel,
+    bevelSegments: 1,
+    steps: 1,
+  });
+  geometry.translate(0, 0, bevel - POST_HEIGHT / 2);
+  geometry.rotateX(-Math.PI / 2);
+  return geometry;
+}

@@ -1,6 +1,6 @@
 import { Mesh } from "three";
 import { ARENA } from "../simulation/arena";
-import { arcMesh } from "./arc";
+import { arcGeometry } from "./arc";
 import { createFeatureEdges } from "./feature-edges";
 
 /** Rebuild only on a round/roster width change. Body and glow share the physical arc extent. */
@@ -11,8 +11,8 @@ export function resizePaddle(
   radius: number = ARENA.batRadius,
 ) {
   if (paddle.userData.batHalfAngle === halfAngle && paddle.userData.batRadius === radius) return;
-  const shape = arcMesh(radius, -halfAngle, halfAngle, ARENA.paddleThickness, colour, 0.85, 1.5);
-  shape.geometry.translate(ARENA.railRadius - radius, 0, 0);
+  const geometry = arcGeometry(radius, -halfAngle, halfAngle, ARENA.paddleThickness, 0.85);
+  geometry.translate(ARENA.railRadius - radius, 0, 0);
   paddle.geometry.dispose();
   for (const child of paddle.children.slice())
     if (child instanceof Mesh) {
@@ -22,11 +22,8 @@ export function resizePaddle(
         material.dispose(),
       );
     }
-  paddle.geometry = shape.geometry;
-  (Array.isArray(shape.material) ? shape.material : [shape.material]).forEach((material) =>
-    material.dispose(),
-  );
-  paddle.add(createFeatureEdges(paddle.geometry, colour, { width: 4.5, power: 2 }));
+  paddle.geometry = geometry;
+  paddle.add(createFeatureEdges(paddle.geometry, colour, { width: 3.3, power: 1.85 }));
   paddle.userData.batHalfAngle = halfAngle;
   paddle.userData.batRadius = radius;
 }

@@ -1,3 +1,4 @@
+import { createSkyline } from "./skyline";
 import { createAdaptiveResolution } from "./adaptive-resolution";
 import { createGpuTimer } from "./gpu-timer";
 import { MAX_PLAYERS } from "../simulation/player-count";
@@ -33,7 +34,7 @@ import { cameraDanger, createCameraMotion } from "./camera-motion";
 import { createBloom } from "./bloom";
 import { createNeonEnvironment } from "./neon-environment";
 import { lightArena } from "./lighting";
-import { advanceGridDye, createWorldGrid } from "./world-grid";
+import { advanceGridDye, createReturnSweep, createWorldGrid, dialRadius } from "./world-grid";
 import { effectsProfile } from "./quality";
 import { musicLight } from "./music-light";
 import type { SceneAction } from "./scene-menu";
@@ -87,7 +88,9 @@ export function createViewport(
   const createLabel = createTexturedLettering(renderer);
   const arena = createArenaView(humanSeat, initial, mobile, createLabel);
   const worldGrid = createWorldGrid();
-  scene.add(arena.root, worldGrid);
+  const sweep = createReturnSweep(worldGrid);
+  const skyline = createSkyline();
+  scene.add(arena.root, worldGrid, skyline.mesh);
   const menu = createMenuOverlay(createLabel);
   const fireworks = createVictoryFireworks(scene);
   const controls = createSceneControls(container, onSceneAction, (action) => menu.hover(action));
@@ -103,6 +106,7 @@ export function createViewport(
   const environmentTexture = scene.environment;
   let profile = effectsProfile();
   const camera = createArenaCamera(humanSeat, initial);
+  camera.layers.enable(1);
   const motion = createCameraMotion(camera);
   const title = createTitleTransition();
   let lastPresentation: TitleFrame | undefined;
@@ -184,7 +188,10 @@ export function createViewport(
     transitionTitle(state: MatchState, seat: number, animate: boolean, starting = false) {
       if (lastPresentation) title.capture(arena.captureTransition(lastPresentation));
       title.begin(state, seat, animate, starting);
-      if (!animate) fireworks.reset();
+      if (!animate) {
+        fireworks.reset();
+        sweep.reset();
+      }
       rewards.reset();
       lastFeedbackEvent = -1;
       arena.reset(animate);
@@ -237,7 +244,6 @@ export function createViewport(
           portrait: aspect < 0.85,
           actorScales: presentation.scales,
           ...(presentation.posts ? { posts: presentation.posts } : {}),
-          ...(presentation.marks ? { actorMarks: presentation.marks } : {}),
           ...(presentation.pieceScales ? { actorPieceScales: presentation.pieceScales } : {}),
           ...(presentation.protection ? { actorProtection: presentation.protection } : {}),
           ...(presentation.railGain !== undefined ? { railGain: presentation.railGain } : {}),
@@ -259,6 +265,7 @@ export function createViewport(
         },
       );
       const displayArena = arena.displayArena;
+      worldGrid.material.uniforms.dialRadius!.value = dialRadius(displayArena.vertices);
       const litSeats = seatLights(displayed.players, options.humanSeat);
       for (const light of scene.children)
         if (light instanceof PointLight) {
@@ -342,9 +349,17 @@ export function createViewport(
       fitCamera();
       arena.placeTitle(camera, container.clientWidth, container.clientHeight);
       rewards.showRoundCue(state, menuState, camera, container.clientWidth, container.clientHeight);
+      const paused = Boolean(menuState.settings?.open);
+      skyline.update(dt, paused, options.reducedEffects, options.musicPulse, options.musicPitches);
+      sweep.advance(dt, paused, options.reducedEffects);
       for (const event of state.events) {
         if (event.id <= lastFeedbackEvent) continue;
         lastFeedbackEvent = event.id;
+        if (!options.reducedEffects) {
+          sweep.hit(event, options.humanSeat);
+          if (event.type === "elimination")
+            skyline.celebrate(event.position.x, event.position.y, SEATS[event.seat]!.colour);
+        }
         if (creditedPlayerKill(event, options.humanSeat))
           fireworks.celebrate(event.position, SEATS[options.humanSeat]!.colour);
         if (!options.titleDemo)

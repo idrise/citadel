@@ -3,7 +3,7 @@ import type { ArenaGeometry } from "../simulation/arena";
 import { polygonEdges } from "../simulation/polygon";
 import type { MatchState } from "../simulation/types";
 import { PICKUP_COLOURS } from "./pickup-art";
-import { GRID_LINE_SHADER, GRID_MAJOR_SPACING, GRID_MINOR_SPACING } from "./world-grid";
+import { HEX_GRID } from "./hex-grid";
 
 // Rounded and faceted layouts use up to 32 edges. Morph outlines retain that bound.
 const EDGE_LIMIT = 32;
@@ -22,8 +22,6 @@ export function createGravityWarpView(root: Group) {
       centre: { value: new Vector2() },
       colour: { value: new Color(PICKUP_COLOURS["gravity-warp"]) },
       edgeColour: { value: new Color(0x42b2df) },
-      minorSpacing: { value: GRID_MINOR_SPACING },
-      majorSpacing: { value: GRID_MAJOR_SPACING },
       edgeCount: { value: 0 },
       edges: { value: Array.from({ length: EDGE_LIMIT }, () => new Vector3()) },
       opacity: { value: 0 },
@@ -62,20 +60,18 @@ export function createGravityWarpView(root: Group) {
       uniform vec3 colour;
       uniform vec3 edgeColour;
       uniform float radius;
-      uniform float minorSpacing;
-      uniform float majorSpacing;
       uniform float opacity;
       varying vec2 ground;
       varying float distanceToWell;
       varying float edgeMargin;
-      ${GRID_LINE_SHADER}
+      ${HEX_GRID}
       void main() {
-        float minor = gridLine(ground, minorSpacing);
-        float major = gridLine(ground, majorSpacing);
         float shoulder = smoothstep(0.65, max(2.4, radius * 0.27), edgeMargin);
         float inside = 1.0 - smoothstep(0.38, 0.72, distanceToWell);
-        float detail = gridLine(ground, minorSpacing * 0.5) * inside * shoulder;
-        float lines = max(max(minor * 0.47, major * 0.7), detail * 0.35);
+        // Differentiate before folding into cells so the seams stay antialiased.
+        float pixel = max(0.003, length(fwidth(ground)) * 0.55);
+        float joint = hexJoint(hexOffset(ground), min(0.24, pixel * 1.55));
+        float lines = (0.50 + 0.29 * inside * shoulder) * joint + 0.045 * inside;
         if (edgeMargin <= 0.45) discard;
         float coverage = lines * (1.0 - smoothstep(0.66, 1.0, distanceToWell));
         coverage *= smoothstep(0.45, 1.6, edgeMargin);
@@ -88,15 +84,21 @@ export function createGravityWarpView(root: Group) {
   grid.visible = false;
   root.add(grid);
   let outline: ArenaGeometry["vertices"] | undefined;
+  let progress = 0;
+  let relief = 1;
   return {
     grid,
-    update(state: MatchState, dt: number) {
+    update(state: MatchState, dt: number, reduced = false) {
       const well = state.pickups?.gravity;
       const active = state.phase === "playing" && well && well.until > state.elapsed;
       const opacity = material.uniforms.opacity!;
-      opacity.value = active
-        ? 1
-        : Math.max(0, opacity.value - Math.max(0, dt) / GRAVITY_FADE_SECONDS);
+      const delta = Math.max(0, dt);
+      if (!progress) relief = reduced ? 0.32 : 1;
+      const target = reduced ? 0.32 : 1;
+      relief += (target - relief) * (1 - Math.exp(-delta / 0.06));
+      const duration = reduced ? 0.14 : active ? 0.18 : GRAVITY_FADE_SECONDS;
+      progress = Math.max(0, Math.min(1, progress + (active ? delta : -delta) / duration));
+      opacity.value = progress * progress * (3 - 2 * progress);
       grid.visible = opacity.value > 0;
       if (!grid.visible) return;
       if (active) {
@@ -106,7 +108,8 @@ export function createGravityWarpView(root: Group) {
         material.uniforms.radius!.value = well.radius;
         material.uniforms.centre!.value.set(x, y);
       }
-      material.uniforms.depth!.value = 0.31 * material.uniforms.radius!.value * opacity.value;
+      material.uniforms.depth!.value =
+        0.31 * material.uniforms.radius!.value * opacity.value * relief;
       if (outline !== state.arena.vertices) {
         outline = state.arena.vertices;
         const edges = polygonEdges(outline);

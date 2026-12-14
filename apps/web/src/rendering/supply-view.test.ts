@@ -60,6 +60,10 @@ it("renders exactly three initial containers then the actual awarded fourth, wit
   const visibleHealth = () =>
     view.root.children.filter((object) => object.name.startsWith("health-0-") && object.visible);
   expect(visibleHealth()).toHaveLength(3);
+  // There should be no freestanding polygon hidden behind the cylinders.
+  expect(
+    view.root.children.some((o) => o instanceof Mesh && o.geometry.type === "CylinderGeometry"),
+  ).toBe(false);
   state.supplies = [{ id: 0, age: 1, position: { x: 0, y: 0 } }];
   state.balls[0]!.striker = 0;
   collectSupply(state, state.balls[0]!, 0);

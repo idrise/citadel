@@ -1,13 +1,14 @@
 import { MAX_PLAYERS } from "../simulation/player-count";
 import type { PostReveal } from "../simulation/arena-transition";
-import { BoxGeometry, Group, Mesh, Plane, Vector3 } from "three";
+import { Float32BufferAttribute, BoxGeometry, Group, Mesh, Plane, Vector3 } from "three";
 import { fortress, SQUARE_ARENA, type ArenaGeometry } from "../simulation/arena";
 import { clamp, dot } from "../simulation/vector";
 import { createWallFit } from "./wall-fit";
 import { polygonEdges } from "../simulation/polygon";
 import { createFeatureEdges } from "./feature-edges";
-import { frostedMaterial } from "./frosted-material";
+import { polishedMetal } from "./polished-metal";
 import {
+  createCornerPost,
   createWallCap,
   createWallFoot,
   WALL_PANEL_CENTRE_Y,
@@ -29,18 +30,27 @@ export function createArenaWalls(humanSeat: number, initial: ArenaGeometry = SQU
     const length = 1;
     const wall = new Group();
     const wallFits: ReturnType<typeof createWallFit>[] = [];
-    const frameMaterial = frostedMaterial(0x33465b);
+    const frameMaterial = polishedMetal(0x34435b);
     for (const [name, geometry] of [
       ["wall-cap", createWallCap(length)],
       ["wall-foot", createWallFoot(length)],
     ] as const) {
+      // Preserve section depth before fitting the beam to its world-space joins.
+      const points = geometry.getAttribute("position");
+      geometry.setAttribute(
+        "sectionDepth",
+        new Float32BufferAttribute(
+          Array.from({ length: points.count }, (_, i) => points.getZ(i)),
+          1,
+        ),
+      );
       const beam = new Mesh(geometry, frameMaterial);
       beam.name = name;
-      beam.add(createFeatureEdges(geometry, 0x00cfff, { width: 4.5, power: 1.7 }));
+      beam.add(createFeatureEdges(geometry, 0x359fff, { width: 1.55, power: 0.94 }));
       wallFits.push(createWallFit(beam));
       wall.add(beam);
     }
-    const panelMaterial = frostedMaterial(0x263544);
+    const panelMaterial = polishedMetal(0x192a44, 0.23);
     panelMaterial.transparent = true;
     panelMaterial.depthWrite = false;
     const panel = new Mesh(new BoxGeometry(length, WALL_PANEL_HEIGHT, 0.72), panelMaterial);
@@ -51,7 +61,7 @@ export function createArenaWalls(humanSeat: number, initial: ArenaGeometry = SQU
     panel.renderOrder = -1;
     panel.add(
       createFeatureEdges(panel.geometry, 0x00cfff, {
-        width: 3,
+        width: 2.3,
         opacity: 0.65,
         power: 1.5,
       }),
@@ -64,12 +74,14 @@ export function createArenaWalls(humanSeat: number, initial: ArenaGeometry = SQU
   }
   for (let index = 0; index < MAX_PLAYERS * 2 + 16; index++) {
     const clippingPlanes = [new Plane(new Vector3(0, 1, 0), -0.012)];
-    const material = frostedMaterial(0x33465b);
+    const material = polishedMetal(0x34435b);
     material.clippingPlanes = clippingPlanes;
     material.clipShadows = true;
-    const post = new Mesh(new BoxGeometry(0.98, POST_HEIGHT, 0.98), material);
+    const post = new Mesh(createCornerPost(), material);
     post.name = "corner-post";
-    post.add(createFeatureEdges(post.geometry, 0x00cfff, { width: 4, power: 1.7, clippingPlanes }));
+    post.add(
+      createFeatureEdges(post.geometry, 0x54dfff, { width: 1.75, power: 1.25, clippingPlanes }),
+    );
     posts.push(post);
     root.add(post);
   }

@@ -183,7 +183,6 @@ it("returns from the actually displayed victory star and centre actors, then rev
     );
     expect(first.state.arena.fortresses[0]!.anchor).toEqual(ending.paddle.position);
     expect(first.state.players[0]!.pieces.map((p) => p.position)).toEqual(ending.pieces);
-    expect(first.marks?.[0]).toEqual(ending.centre);
     expect(first.lights?.[0]).toEqual(ending.light);
     expect(first.scales[1]).toBe(0);
     expect(first.pieceScales?.[0]?.[1]).toBe(0);
