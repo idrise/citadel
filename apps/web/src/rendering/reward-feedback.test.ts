@@ -191,7 +191,11 @@ it.each([false, true])(
       ),
       SEATS[human]!.colour,
       "rush",
-      expect.objectContaining({ opacity: 0.56, clearance: expect.any(Object) }),
+      expect.objectContaining({
+        opacity: 0.56,
+        brightnessGain: 0.6,
+        clearance: expect.any(Object),
+      }),
     );
     const [, anchor, ...appearance] = bursts.emit.mock.lastCall!;
     const expectedAnchor = (anchor as Vector3).clone();

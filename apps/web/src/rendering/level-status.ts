@@ -47,7 +47,8 @@ export function createLevelStatus(
         root.scale.setScalar(1);
         const bounds = new Box3().setFromObject(root);
         extent = bounds.getSize(new Vector3()).x;
-        for (const child of root.children) child.position.x -= bounds.min.x;
+        for (const child of root.children)
+          child.position.x -= new Box3().setFromObject(child).min.x;
         key = next;
       }
       const depth = 17,

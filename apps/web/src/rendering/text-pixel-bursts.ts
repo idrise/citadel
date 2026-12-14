@@ -28,11 +28,12 @@ const POOL_SIZE = 6;
 
 interface BurstAppearance {
   opacity?: number;
+  brightnessGain?: number;
   /** A live world anchor with camera-facing radii in world units. */
   clearance?: { centre: Vector3; radii: Vector2 };
 }
 const MOTION = {
-  rush: { duration: 1.8, fadeOut: 1.52, magnification: 49 },
+  rush: { duration: 1.8, fadeOut: 1.52, magnification: 12 },
   award: { duration: 1.12, fadeOut: 0.89, magnification: 14 },
   compact: { duration: 1.28, fadeOut: 0.9, magnification: 4.5 },
   countdown: { duration: 1, fadeOut: 0.65, magnification: 3.8 },
@@ -101,7 +102,13 @@ function useSprite(mesh: BurstMesh, sprite: TextSprite) {
   mesh.material.uniforms.grid!.value.set(sprite.target.width, sprite.target.height);
 }
 
-function sampleBurst(mesh: BurstMesh, motion: BurstMotion, age: number, still = false, gain = 1) {
+function sampleBurst(
+  mesh: BurstMesh,
+  motion: BurstMotion,
+  age: number,
+  still = false,
+  appearance?: BurstAppearance,
+) {
   const { duration, fadeOut, magnification } = MOTION[motion];
   const stationary = still || motion === "stationary";
   const attack = motion === "go" ? 1 : MathUtils.smoothstep(age, 0, FADE_IN_DURATION);
@@ -114,9 +121,10 @@ function sampleBurst(mesh: BurstMesh, motion: BurstMotion, age: number, still = 
     ? 0
     : MathUtils.smoothstep(age, PIXEL_TRANSITION_START, PIXEL_TRANSITION_END);
   uniforms.firework!.value = 0;
-  uniforms.brightnessGain!.value = 1;
+  uniforms.brightnessGain!.value = appearance?.brightnessGain ?? 1;
   uniforms.opacity!.value =
-    gain * (stationary ? 1 : attack * (1 - MathUtils.smoothstep(age, fadeOut, duration)));
+    (appearance?.opacity ?? 1) *
+    (stationary ? 1 : attack * (1 - MathUtils.smoothstep(age, fadeOut, duration)));
   uniforms.sheen!.value = stationary ? -0.22 : MathUtils.lerp(-0.22, 1.22, Math.min(1, age / 0.74));
 }
 
@@ -296,7 +304,7 @@ export function createTextPixelBursts<Text extends string>(
       useSprite(mesh, sprite);
       mesh.position.copy(position);
       mesh.material.uniforms.tint!.value.setHex(colour);
-      sampleBurst(mesh, motion, 0, false, appearance?.opacity);
+      sampleBurst(mesh, motion, 0, false, appearance);
     },
     update(this: void, dt: number, reduced: boolean) {
       for (const burst of pool) {
@@ -304,7 +312,7 @@ export function createTextPixelBursts<Text extends string>(
         if (!mesh.visible) continue;
         burst.age += Math.max(0, dt);
         if (reduced && burst.motion !== "stationary") mesh.visible = false;
-        else sampleBurst(mesh, burst.motion, burst.age, false, burst.appearance?.opacity);
+        else sampleBurst(mesh, burst.motion, burst.age, false, burst.appearance);
       }
     },
     reset(this: void) {

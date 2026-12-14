@@ -1,17 +1,9 @@
 import type { SceneSettingsState } from "./scene-settings";
 import type { Demotion } from "../session/progression";
 export const RESULT_ACTION_SECONDS = 0.9;
-import {
-  BoxGeometry,
-  Box3,
-  Group,
-  Mesh,
-  MeshStandardMaterial,
-  Vector3,
-  type PerspectiveCamera,
-} from "three";
+import { Box3, Group, Vector3, type PerspectiveCamera } from "three";
 import { createTexturedLettering } from "./textured-lettering";
-import { createFeatureEdges } from "./feature-edges";
+import { createMenuPlate } from "./menu-plate";
 import { disposeScene } from "./dispose-scene";
 import { mobileMenuLayout } from "./mobile-menu-layout";
 
@@ -61,21 +53,9 @@ export function createSceneMenu(
   ).map(([action, label, text, width, height]) => {
     const item = new Group();
     item.name = `scene-control:${action}`;
-    const material = new MeshStandardMaterial({
-      color: 0x071524,
-      metalness: 0.7,
-      roughness: 0.28,
-      emissive: 0x166578,
-      emissiveIntensity: 0.12,
-    });
-    const body = new Mesh(new BoxGeometry(width, height, 0.2), material);
-    const glow = createFeatureEdges(body.geometry, 0x7ce5ff, { width: 2.5, power: 1.25 });
-    body.add(glow);
-    const lettering = createLabel(
-      text,
-      action === "options" || action === "back" ? 0.22 : 0.45,
-      action === "start" ? 0xffa078 : 0x96eaff,
-    );
+    const secondary = action === "options" || action === "back";
+    const { body, uniforms } = createMenuPlate(width, height, !secondary);
+    const lettering = createLabel(text, secondary ? 0.22 : 0.45, secondary ? 0x96eaff : 0x071222);
     lettering.position.z = 1.5;
     const labelSize = new Box3().setFromObject(lettering).getSize(new Vector3());
     item.add(body, lettering);
@@ -85,12 +65,11 @@ export function createSceneMenu(
       label: String(label),
       lettering,
       labelSize,
-      secondary: action === "options" || action === "back",
+      secondary,
       text: String(text),
       item,
       body,
-      material,
-      glow,
+      uniforms,
       width,
       height,
       disabled: false,
@@ -120,7 +99,7 @@ export function createSceneMenu(
           if (text !== button.text) {
             button.item.remove(button.lettering);
             disposeScene(button.lettering);
-            button.lettering = createLabel(text, 0.45, 0x96eaff);
+            button.lettering = createLabel(text, 0.45, 0x071222);
             button.lettering.position.z = 1.5;
             new Box3().setFromObject(button.lettering).getSize(button.labelSize);
             button.item.add(button.lettering);
@@ -132,13 +111,7 @@ export function createSceneMenu(
           (button.action === "rematch" && showWinActions) ||
           ((button.action === "retry" || button.action === "back") && loss) ||
           (button.action === "options" && (!result || loss || showWinActions));
-        button.material.emissiveIntensity =
-          hover === button.action && !button.disabled ? 0.6 : 0.12;
-        button.glow.material.uniforms.opacity!.value = button.disabled
-          ? 0.2
-          : hover === button.action
-            ? 1
-            : 0.7;
+        button.uniforms.hover.value = hover === button.action && !button.disabled ? 1 : 0;
       }
       const layout = mobileMenuLayout(width, height, result, loss);
       group.position.set(0, 0, -depth);
@@ -147,6 +120,7 @@ export function createSceneMenu(
       for (const button of controls) {
         const placement = layout.controls[button.action];
         button.item.position.set(placement.x, height / 2 - placement.y, 0);
+        button.uniforms.size.value.set(placement.width, placement.height);
         button.body.scale.set(placement.width / button.width, placement.height / button.height, 10);
         const fontScale = Math.min(
           (placement.width * 0.82) / button.labelSize.x,
@@ -171,7 +145,7 @@ export function createSceneMenu(
           const points = [-1, 1].flatMap((x) =>
             [-1, 1].map((y) =>
               button.body
-                .localToWorld(new Vector3((x * button.width) / 2, (y * button.height) / 2, 0.12))
+                .localToWorld(new Vector3((x * button.width) / 2, (y * button.height) / 2, 0))
                 .project(camera),
             ),
           );

@@ -133,6 +133,7 @@ it("keeps one clock-driven cue independent of active rewards and resets it with 
   bursts.update(0.5, false);
   expect(cue.visible).toBe(true);
   expect(cue.material.uniforms.magnification!.value).toBe(size);
+  expect(cue.material.uniforms.brightnessGain!.value).toBe(1);
   expect(scene.children.filter((mesh) => mesh.visible)).toHaveLength(2);
   bursts.showTimed({ text: "GO!", position, colour: 0xa5ffad, motion: "go", age: 0, still: true });
   expect(cue.material.uniforms.sprite!.value).not.toBe(firstSprite);
@@ -217,12 +218,15 @@ it("projects live clearance into the render target and clears it when a burst sl
 
   bursts.emit("SAVE!", new Vector3(), 0xffffff, "rush", {
     opacity: 0.56,
+    brightnessGain: 0.6,
     clearance: { centre, radii },
   });
   bursts.emit("+1", new Vector3(), 0xffffff, "award");
   bursts.update(0.4, false);
   expect(save!.material.uniforms.opacity!.value).toBe(0.56);
+  expect(save!.material.uniforms.brightnessGain!.value).toBe(0.6);
   expect(supply!.material.uniforms.opacity!.value).toBe(1);
+  expect(supply!.material.uniforms.brightnessGain!.value).toBe(1);
   expect(supply!.material.uniforms.clearance!.value.toArray()).toEqual([0, 0, 0, 0]);
 
   save!.onBeforeRender(drawing, scene, camera, save!.geometry, save!.material, group);
@@ -244,6 +248,7 @@ it("projects live clearance into the render target and clears it when a burst sl
   bursts.update(0.4, false);
   save!.onBeforeRender(drawing, scene, camera, save!.geometry, save!.material, group);
   expect(save!.material.uniforms.opacity!.value).toBe(1);
+  expect(save!.material.uniforms.brightnessGain!.value).toBe(1);
   expect(zone.toArray()).toEqual([0, 0, 0, 0]);
   bursts.dispose();
 });
@@ -263,7 +268,7 @@ it("releases all baked sprites and restores the renderer if startup warming fail
   expect(setRenderTarget).toHaveBeenLastCalledWith(previous, 2, 1);
 });
 
-it("fades in, reaches single-pixel cells before enlarging and accelerates past 26× before fading out", () => {
+it("fades in, reaches single-pixel cells before enlarging and caps the rush at 12×", () => {
   const scene = new Scene();
   const { renderer } = rendererFixture();
   const bursts = createTextPixelBursts(renderer, scene, ["SAVE!"]);
@@ -293,13 +298,16 @@ it("fades in, reaches single-pixel cells before enlarging and accelerates past 2
   const large = magnification!.value as number;
   expect(large - medium).toBeGreaterThan(medium - small);
   bursts.update(0.84, false);
-  expect(magnification!.value).toBeGreaterThan(26);
+  expect(magnification!.value).toBeLessThan(8);
   expect(opacity!.value).toBe(1);
   bursts.update(0.18, false);
-  expect(magnification!.value).toBeGreaterThan(39);
+  expect(magnification!.value).toBeGreaterThan(8);
+  expect(magnification!.value).toBeLessThan(12);
   expect(opacity!.value).toBeGreaterThan(0);
   expect(opacity!.value).toBeLessThan(1);
-  bursts.update(0.11, false);
+  bursts.update(0.099, false);
+  expect(magnification!.value).toBeCloseTo(12, 1);
+  bursts.update(0.011, false);
   expect(mesh.visible).toBe(false);
   bursts.emit("SAVE!", new Vector3(), 0xff8c6a);
   expect([magnification!.value, pixelMix!.value, opacity!.value]).toEqual([initialScale, 0, 0]);

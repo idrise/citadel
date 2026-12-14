@@ -3,7 +3,7 @@ import { levelBriefingLines } from "../session/level-briefing";
 import { Box3, Group, Mesh, ShaderMaterial, type Object3D, Vector3 } from "three";
 import { fortress, type ArenaGeometry } from "../simulation/arena";
 import type { Demotion } from "../session/progression";
-import { createNeonLettering } from "./neon-lettering";
+import { createWordmark } from "./wordmark";
 import { createTexturedLettering } from "./textured-lettering";
 import { disposeScene } from "./dispose-scene";
 
@@ -27,6 +27,7 @@ export function createLevelIntro(parent: Object3D, createLabel = createTexturedL
   const root = new Group();
   root.name = "level-introduction";
   parent.add(root);
+  let logo: ReturnType<typeof createWordmark> | undefined;
   let key = "",
     body = new Group(),
     textWidth = 1,
@@ -62,12 +63,14 @@ export function createLevelIntro(parent: Object3D, createLabel = createTexturedL
         root.remove(body);
         disposeScene(body);
         body = new Group();
-        const lettering = value === "CITADEL" ? createNeonLettering : createLabel;
-        const text = lettering(
-          typeof value === "string" ? value : `LEVEL ${String(value).padStart(2, "0")}`,
-          1.4,
-          typeof value === "string" ? 0x9ceaff : 0xffcf79,
-        );
+        logo = value === "CITADEL" ? createWordmark() : undefined;
+        const text =
+          logo?.group ??
+          createLabel(
+            typeof value === "string" ? value : `LEVEL ${String(value).padStart(2, "0")}`,
+            1.4,
+            typeof value === "string" ? 0x9ceaff : 0xffcf79,
+          );
         body.add(text);
         textWidth = new Box3().setFromObject(text).getSize(new Vector3()).x;
         if (typeof value === "number") {
@@ -86,8 +89,8 @@ export function createLevelIntro(parent: Object3D, createLabel = createTexturedL
                     .map((part, i) => ({ ...line, text: i ? `LEVEL ${part}` : part }));
                 if (line.text === "LEVEL 01 IS THE FLOOR")
                   return ["LEVEL 01", "IS THE FLOOR"].map((text) => ({ ...line, text }));
-                if (line.text === "ONE BALL - WIDE BAT")
-                  return ["ONE BALL", "WIDE BAT"].map((text) => ({ ...line, text }));
+                if (line.text === "2 BALLS - WIDE BAT")
+                  return ["2 BALLS", "WIDE BAT"].map((text) => ({ ...line, text }));
                 return [line];
               })
             : lines;
@@ -114,6 +117,7 @@ export function createLevelIntro(parent: Object3D, createLabel = createTexturedL
         root.add(body);
         key = nextKey;
       }
+      if (logo) logo.rise.value = reduced ? 1 : (rise ?? 1);
       const anchor = fortress(seat, arena).anchor;
       const yaw = Math.atan2(anchor.x, anchor.y);
       const side = arena.vertices.map((p) => p.x * Math.cos(yaw) - p.y * Math.sin(yaw));

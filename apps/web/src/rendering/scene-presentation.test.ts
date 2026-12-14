@@ -318,3 +318,24 @@ it("keeps title controls centred across tablet ratios and the compact-width boun
     }
   disposeScene(camera);
 });
+
+it("keeps primary markers and hover local to the visible plate and matches projected targets", () => {
+  const camera = new PerspectiveCamera(44, 1, 0.1, 200),
+    menu = createSceneMenu(camera);
+  for (const mode of ["title", "defeat", "victory"] as const) {
+    const primary = { title: "start", defeat: "retry", victory: "rematch" } as const;
+    menu.hover(primary[mode]);
+    for (const height of [390, 844]) {
+      const targets = menu.update({ mode, elapsed: 5, count: 6, reduced: false }, 390, height);
+      for (const target of targets) {
+        const plate = camera.getObjectByName("scene-control:" + target.action)!.children[0] as Mesh;
+        const u = (plate.material as ShaderMaterial).uniforms;
+        expect(u.primary!.value).toBe(target.action === primary[mode]);
+        expect(u.hover!.value).toBe(Number(target.action === primary[mode]));
+        expect(u.size!.value.x).toBeCloseTo(target.width);
+        expect(u.size!.value.y).toBeCloseTo(target.height);
+      }
+    }
+  }
+  disposeScene(camera);
+});

@@ -29,7 +29,7 @@ export function createRewardFeedback(renderer: WebGLRenderer, scene: Scene) {
   ]);
   const anchor = new Vector3();
   const batClearance = { centre: new Vector3(), radii: new Vector2() };
-  const impactAppearance = { opacity: 0.56, clearance: batClearance };
+  const impactAppearance = { opacity: 0.56, brightnessGain: 0.6, clearance: batClearance };
   let introSeen = false;
   return {
     showRoundCue(

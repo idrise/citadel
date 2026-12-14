@@ -42,6 +42,8 @@ it("shows remaining replay tokens at top left, reuses geometry, and fits clear o
       expect(root.children.map((c) => c.uuid)).toEqual(ids);
       camera.updateMatrixWorld(true);
       const bounds = new Box3().setFromObject(root);
+      for (const row of root.children)
+        expect(new Box3().setFromObject(row).min.x).toBeCloseTo(bounds.min.x);
       const min = bounds.min.clone().project(camera),
         max = bounds.max.clone().project(camera);
       expect(((min.x + 1) * width!) / 2).toBeGreaterThan(10);
