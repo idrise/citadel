@@ -152,7 +152,7 @@ it("uses the same fixed-step ramp at 30/60/144 rendering rates and preserves sou
     next = stepMatch(before, IDLE_INTENT, DEFAULT_OPTIONS);
   expect(before).toEqual(saved);
   expect(next.balls[0]!.rallyTime).toBeGreaterThan(10);
-  expect(length(next.balls[0]!.velocity)).toBeCloseTo(14 * rallyMultiplier(10 + FIXED_DT));
+  expect(length(next.balls[0]!.velocity)).toBeCloseTo(17 * rallyMultiplier(10 + FIXED_DT));
   expect(
     dot(sub(next.balls[0]!.position, before.balls[0]!.position), before.balls[0]!.velocity),
   ).toBeGreaterThan(0);

@@ -11,10 +11,10 @@ import {
 } from "./helpers";
 
 for (const [level, balls, pickups, speed, bat] of [
-  [1, 1, 0, "14.00", "1.35"],
-  [4, 1, 0, "14.61", "1.33"],
-  [5, 1, 1, "14.81", "1.32"],
-  [10, 2, 1, "15.82", "1.29"],
+  [1, 2, 0, "17.00", "1.35"],
+  [4, 3, 0, "17.30", "1.33"],
+  [5, 3, 1, "17.40", "1.32"],
+  [10, 4, 1, "17.90", "1.29"],
   [50, 8, 4, "23.90", "1.00"],
   [100, 16, 7, "34.00", "0.70"],
 ] as const)
@@ -34,7 +34,7 @@ for (const [level, balls, pickups, speed, bat] of [
     await page.clock.runFor(500);
     await expect(page.getByLabel("Level changes", { exact: true })).toHaveText(
       level === 1
-        ? "ONE BALL - WIDE BAT"
+        ? "2 BALLS - WIDE BAT"
         : level === 5
           ? "HEALTH DROPS. WIDE ARENA"
           : level === 100

@@ -81,7 +81,7 @@ for (const touch of [false, true]) {
       await finishIntroduction(page);
       await expect(cue).toHaveText("GO!");
       await expect(page.getByLabel("Level introduction", { exact: true })).toHaveCount(0);
-      await expect(page.getByLabel("Round ball limit", { exact: true })).toHaveText("2");
+      await expect(page.getByLabel("Round ball limit", { exact: true })).toHaveText("4");
       await page.clock.runFor(1400);
       await expect(cue).toHaveText("");
     });

@@ -34,7 +34,7 @@ test("captured controls, focus pause, timed balls and restart work", async ({ pa
   await page.clock.runFor(15500);
   await expect(page.getByLabel("Balls in play", { exact: true })).toHaveAttribute(
     "data-scheduled",
-    "2",
+    "3",
   );
   await pause(page);
   await expect(page.getByRole("button", { name: "Restart", exact: true })).toBeVisible();
@@ -61,9 +61,9 @@ test("a complete seeded round reaches results and rematches without state edits"
   await page.clock.runFor(33000);
   await expect(page.getByLabel("Balls in play", { exact: true })).toHaveAttribute(
     "data-scheduled",
-    "6",
+    "7",
   );
-  await page.screenshot({ path: testInfo.outputPath("perspective-six-balls.png") });
+  await page.screenshot({ path: testInfo.outputPath("perspective-seven-balls.png") });
   const rematch = page.getByRole("button", {
     name: /^(Next level|Retry|Play again)$/,
     exact: true,

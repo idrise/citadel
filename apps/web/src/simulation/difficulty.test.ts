@@ -14,9 +14,10 @@ it("spreads monotonic pressure across all 100 levels, with staggered ball and pi
   let before = levelDifficulty(1);
   expect(before).toMatchObject({
     level: 1,
-    maxBalls: 1,
+    maxBalls: 2,
     pickupCount: 0,
-    ballSpeed: 14,
+    ballSpeed: 17,
+    ballInterval: 6,
     batScale: 1.35,
   });
   for (let level = 2; level <= 100; level++) {
@@ -27,7 +28,7 @@ it("spreads monotonic pressure across all 100 levels, with staggered ball and pi
     expect(next.ballInterval).toBeLessThanOrEqual(before.ballInterval);
     expect(next.batScale).toBeLessThan(before.batScale);
     if (next.maxBalls > before.maxBalls)
-      expect([8, 15, 21, 28, 34, 41, 48, 54, 61, 67, 74, 81, 87, 94, 100]).toContain(level);
+      expect([3, 8, 15, 21, 34, 48, 54, 61, 67, 74, 81, 87, 94, 100]).toContain(level);
     if (next.pickupCount > before.pickupCount) expect([5, 20, 35, 50, 65, 80, 95]).toContain(level);
     before = next;
   }
@@ -78,12 +79,12 @@ it("the frozen attempt rules control serve speed and ball count despite contradi
     { ...IDLE_INTENT, launch: true },
     { ...DEFAULT_OPTIONS, botLevel: 100, ballSpeed: 999, maxBalls: 8, ballInterval: 1 },
   );
-  expect(length(next.balls[0]!.velocity)).toBeCloseTo(14, 8);
+  expect(length(next.balls[0]!.velocity)).toBeCloseTo(17, 8);
   let held = createMatch(7, 4, 3, 7, requested);
   held.phase = "playing";
   held.elapsed = 50;
   held = stepMatch(held, IDLE_INTENT, { ...DEFAULT_OPTIONS, maxBalls: 8, ballInterval: 1 }, 0);
-  expect(held.balls).toHaveLength(1);
+  expect(held.balls).toHaveLength(2);
   expect(held.supplies.filter((drop) => !drop.kind)).toHaveLength(0);
 });
 it.each([1, 50, 100])(
@@ -192,3 +193,17 @@ it("keeps all sixteen queued level-100 serves inside the walls and visibly separ
       }
     }
 });
+it.each([1, 3, 8])(
+  "level %i gives one opening serve before adding a ball within six seconds",
+  (level) => {
+    const rules = levelDifficulty(level);
+    let state = createMatch(2026, rules.playerCount, 3, 2026, rules);
+    state.phase = "playing";
+    for (let tick = 0; tick < 721; tick++) {
+      if (state.elapsed < rules.ballInterval) expect(state.balls).toHaveLength(1);
+      state = stepMatch(state, IDLE_INTENT, { ...DEFAULT_OPTIONS, humanSeat: -1 });
+    }
+    expect(state.balls).toHaveLength(2);
+    expect(state.events.filter((e) => e.type === "arrival").length).toBeLessThanOrEqual(1);
+  },
+);

@@ -4,7 +4,7 @@ import { freshProgress, levelAfterLoss, levelFor, recordResult } from "./progres
 import { levelDifficulty } from "../simulation/difficulty";
 
 it("announces every ball and pickup unlock from the real 100-level curve", () => {
-  expect(levelHighlights(1)).toEqual(["ONE BALL - WIDE BAT"]);
+  expect(levelHighlights(1)).toEqual(["2 BALLS - WIDE BAT"]);
   for (let level = 2; level <= 100; level++) {
     const before = levelDifficulty(level - 1),
       after = levelDifficulty(level);

@@ -142,10 +142,15 @@ export const LEVEL_FORMULAS: LevelFormulas = {
     const sequence: BatProfile[] = ["standard", "shallow", "deep", "standard", "deep", "shallow"];
     return sequence[Math.floor((level - 1) / 5) % sequence.length]!;
   },
-  maxBalls: (level) => 1 + Math.floor(((level - 1) * 15) / 99),
+  // One clear opening serve, then a duet. Preserve the original upper ladder.
+  maxBalls: (level) =>
+    2 +
+    [3, 8, 15, 21, 34, 48, 54, 61, 67, 74, 81, 87, 94, 100].filter((unlock) => level >= unlock)
+      .length,
   // Derived from the resolved ball cap, including any per-level override.
-  ballInterval: (_level, maxBalls) => Math.min(12, 30 / Math.max(1, maxBalls - 1)),
-  ballSpeed: (level) => 14 + 20 * ((level - 1) / 99),
+  ballInterval: (level, maxBalls) =>
+    Math.min(6 - Math.min(level - 1, 33) / 33, 30 / Math.max(1, maxBalls - 1)),
+  ballSpeed: (level) => Math.max(17 + (level - 1) * 0.1, 14 + 20 * ((level - 1) / 99)),
   pickupCount: (level) => (level < 5 ? 0 : 1 + Math.floor((level - 5) / 15)),
   powerPickups: () => ["multiball", "shield", "gravity-warp"],
   batScale: (level) =>

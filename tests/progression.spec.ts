@@ -1,3 +1,4 @@
+import { levelFeatures } from "../apps/web/src/simulation/levels";
 import { expect, test } from "./fixtures";
 import {
   configureGame,
@@ -86,7 +87,7 @@ for (const from of [1, 2])
     expect(progress.demotion).toBeNull();
     await expect(page.getByLabel("Round level", { exact: true })).toHaveText(String(from));
     await expect(page.getByLabel("Round ball speed", { exact: true })).toHaveText(
-      (14 + ((from - 1) * 20) / 99).toFixed(2),
+      levelFeatures(from).ballSpeed.toFixed(2),
     );
     await page.clock.runFor(6000);
     expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).rounds, key)).toBe(
@@ -106,7 +107,7 @@ for (const from of [1, 2])
       `LOSS RETRIES LEVEL ${String(from + 1).padStart(2, "0")}`,
     );
     await expect(page.getByLabel("Round ball speed", { exact: true })).toHaveText(
-      (14 + (from * 20) / 99).toFixed(2),
+      levelFeatures(from + 1).ballSpeed.toFixed(2),
     );
     await expect(page.locator("canvas")).toHaveAttribute("data-continued", "same");
     await page.screenshot({ path: testInfo.outputPath(`level-${from + 1}-start.png`) });
@@ -145,7 +146,7 @@ test("a restored win discards a stale counter and requires four new played losse
     },
     { key, now: Date.now() },
   );
-  await openGame(page, true, 1);
+  await openGame(page, true, 2026);
   await choosePlayers(page, 2);
   await selectFortress(page, 1);
   await configureGame(page, { music: false, effectsVolume: 0 });
@@ -241,7 +242,7 @@ test("a loss retries the played level directly and preserves it after reload", a
     },
     { key, now: Date.now() },
   );
-  await openGame(page, true, 1);
+  await openGame(page, true, 2026);
   await choosePlayers(page, 2);
   await openSettings(page);
   await configureGame(page, { music: false, effectsVolume: 0 });
@@ -327,7 +328,7 @@ test("a loss with no replay tokens demotes one level, announces it and persists 
     },
     { key, now: Date.now() },
   );
-  await openGame(page, true, 1);
+  await openGame(page, true, 2026);
   await choosePlayers(page, 2);
   await openSettings(page);
   await configureGame(page, { music: false, effectsVolume: 0, effectsQuality: "low" });

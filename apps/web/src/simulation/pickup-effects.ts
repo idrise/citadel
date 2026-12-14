@@ -61,13 +61,17 @@ export function spawnMultiball(state: MatchState, options: MatchOptions) {
   const wave = state.pickups?.multiball;
   if (!wave) return;
   let count = state.balls.filter((ball) => ball.temporary).length;
-  if (count >= MULTIBALL_BONUS) return;
+  // Early waves at most double the normal cap. Keep the full six-lane burst
+  // from level 21 and in free play. Try opposing lanes first on smaller waves.
+  const limit = Math.min(MULTIBALL_BONUS, state.difficulty?.maxBalls ?? MULTIBALL_BONUS);
+  if (count >= limit) return;
   const pieces = state.players.flatMap((player) =>
     player.pieces.filter((_, i) => player.health[i]),
   );
-  for (let i = 0; i < 24 && count < MULTIBALL_BONUS; i++) {
-    const direction = unit((i * Math.PI) / 3 + (Math.floor(i / 6) * Math.PI) / 12);
-    const desired = add(wave.position, scale(direction, 0.9 + Math.floor(i / 6) * 0.65));
+  for (let i = 0; i < 4 * limit && count < limit; i++) {
+    const ring = Math.floor(i / limit);
+    const direction = unit(((i % limit) * 2 * Math.PI) / limit + (ring * Math.PI) / (2 * limit));
+    const desired = add(wave.position, scale(direction, 0.9 + ring * 0.65));
     const position = containCircle(desired, ARENA.ballRadius + 0.12, state.arena.vertices);
     if (length(sub(position, desired)) > 0.02) continue;
     if (state.balls.some((ball) => length(sub(ball.position, position)) < ARENA.ballRadius * 3))

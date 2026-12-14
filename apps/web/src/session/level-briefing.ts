@@ -6,7 +6,7 @@ import { BAT_PROFILES } from "../simulation/bat-profile";
 export function levelHighlights(requested: number, previousLevel = requested - 1): string[] {
   const current = levelDifficulty(requested),
     previous = levelDifficulty(previousLevel);
-  if (current.level === 1) return ["ONE BALL - WIDE BAT"];
+  if (current.level === 1) return ["2 BALLS - WIDE BAT"];
   if (current.level === previous.level) return [];
   const messages: string[] = [];
   if (current.batProfile !== previous.batProfile)

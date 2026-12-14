@@ -104,8 +104,10 @@ export function collectSupply(state: MatchState, ball: BallState, id: number, at
     (drop) => drop.id === id && drop.age >= SUPPLIES.fall && drop.age < SUPPLIES.lifetime,
   );
   const player = state.players[ball.striker ?? ball.seat];
-  if (index < 0 || !player || !alive(player)) return false;
+  if (index < 0 || !player) return false;
   const drop = state.supplies[index]!;
+  // A shot can outlive its striker. Only personal awards need a surviving recipient.
+  if (drop.kind !== "multiball" && drop.kind !== "gravity-warp" && !alive(player)) return false;
   if (drop.kind) {
     state.supplies.splice(index, 1);
     activatePickup(state, drop.kind, ball, player.id, drop.position, at);

@@ -120,9 +120,6 @@ it.each(["multiball", "shield", "gravity-warp"] as const)(
     state.supplies[0]!.age = SUPPLIES.lifetime;
     expect(collectSupply(state, state.balls[0]!, 1000)).toBe(false);
     state.supplies[0]!.age = SUPPLIES.fall;
-    state.players[0]!.health.fill(false);
-    expect(collectSupply(state, state.balls[0]!, 1000)).toBe(false);
-    state.players[0]!.health.fill(true);
     expect(botTargets(state, 0, { x: -1, y: 0 }).some((target) => target.supplyId === 1000)).toBe(
       true,
     );
@@ -140,6 +137,41 @@ it.each(["multiball", "shield", "gravity-warp"] as const)(
     expect(state.events.some((event) => event.type === "collection")).toBe(false);
   },
 );
+
+it.each(["multiball", "gravity-warp"] as const)(
+  "activates %s when an eliminated striker's shot reaches the drop",
+  (kind) => {
+    const state = playing();
+    stage(state, kind);
+    state.players[0]!.health.fill(false);
+    state.balls = [{ ...active(0, 2, { x: -1, y: 0 }, { x: 24, y: 0 }), striker: 0 }];
+    advance(state, 0.02);
+    expect(state.supplies).toHaveLength(0);
+    expect(state.events.filter((event) => event.type === "powerup")).toMatchObject([
+      { seat: 0, power: kind, ballId: 0 },
+    ]);
+    expect(state.events.some((event) => event.type === "wall")).toBe(false);
+    const next = stepMatch(state, undefined, DEFAULT_OPTIONS);
+    if (kind === "multiball") {
+      expect(next.balls.filter((ball) => ball.temporary)).toHaveLength(MULTIBALL_BONUS);
+    } else expect(next.pickups?.gravity).toBeDefined();
+    expect(next.players[0]!.health.some(Boolean)).toBe(false);
+  },
+);
+
+it("leaves Shield for a living striker instead of transferring it to the server", () => {
+  const state = playing();
+  stage(state, "shield");
+  state.players[0]!.health.fill(false);
+  state.balls = [{ ...active(0, 2, { x: -1, y: 0 }, { x: 24, y: 0 }), striker: 0 }];
+  advance(state, 0.02);
+  expect(state.supplies).toHaveLength(1);
+  expect(state.players.every((player) => player.pickupShieldUntil === undefined)).toBe(true);
+  state.balls = [active(1, 1, { x: 1, y: 0 }, { x: -24, y: 0 })];
+  advance(state, 0.02);
+  expect(state.supplies).toHaveLength(0);
+  expect(state.players[1]!.pickupShieldUntil).toBeGreaterThan(state.elapsed);
+});
 
 it("launches six separate temporary balls above the 16-ball cap and expires only the wave", () => {
   let state = createMatch(4, 6, 3, 4, resolveLevel(100, { powerPickups: [], pickupCount: 0 }));
@@ -333,4 +365,22 @@ it("places a drop in the clearest sampled spot if every candidate is crowded", (
   stepSupplies(state, FIXED_DT);
   expect(clearance(state.supplies.at(-1)!.position)).toBeCloseTo(expected);
   expect(state.supplyRng).toBe(stream.rng);
+});
+it.each([
+  [1, 2],
+  [3, 3],
+  [8, 4],
+  [15, 5],
+  [21, 6],
+  [100, 6],
+])("level %i spreads its bonus wave evenly without replenishing extra balls", (level, count) => {
+  const rules = levelDifficulty(level);
+  let state = createMatch(4, rules.playerCount, 3, 4, rules);
+  state.phase = "playing";
+  stage(state, "multiball");
+  collectSupply(state, state.balls[0]!, 1000);
+  for (let i = 0; i < 2; i++) state = stepMatch(state, undefined, DEFAULT_OPTIONS, 0);
+  const wave = state.balls.filter((b) => b.temporary);
+  expect(wave).toHaveLength(count);
+  expect(length(wave.reduce((sum, b) => add(sum, b.velocity), { x: 0, y: 0 }))).toBeCloseTo(0, 6);
 });
