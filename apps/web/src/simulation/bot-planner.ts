@@ -5,7 +5,7 @@ import { sweepCircle, sweepPaddle, sweepWalls } from "./collision";
 import { spinBounce } from "./flight";
 import { curveWarpedFlight, gravityForecast } from "./gravity-warp";
 import { sweepPickupShield } from "./pickup-shield";
-import { bounceWall } from "./wall-escape";
+import { courtRebound } from "./wall-escape";
 import { alive, type MatchState } from "./types";
 import { add, angleDifference, angleOf, length, scale, sub, type Vec2 } from "./vector";
 
@@ -147,14 +147,17 @@ export function planIntercept(
       }
       if (wall) {
         if (wall.pickup >= 0) passedSupplies.add(wall.pickup);
-        position = add(
-          add(position, scale(velocity, wall.time)),
-          scale(wall.normal, (wall.separation ?? 0) + 0.0001),
-        );
+        const contactPoint = add(position, scale(velocity, wall.time));
+        position = add(contactPoint, scale(wall.normal, (wall.separation ?? 0) + 0.0001));
         const rebound =
           wall.pickup >= 0
             ? spinBounce(velocity, wall.normal, spin)
-            : bounceWall({ id: source.id, velocity, spin: spin ?? 0, wallBounces }, wall.normal);
+            : courtRebound(
+                { id: source.id, velocity, spin: spin ?? 0, wallBounces },
+                wall.normal,
+                contactPoint,
+                state,
+              );
         if (wall.pickup < 0) wallBounces++;
         velocity = rebound.velocity;
         spin = rebound.spin;

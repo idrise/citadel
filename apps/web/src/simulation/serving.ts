@@ -24,6 +24,7 @@ export function emit(
     | "ballId"
     | "otherBallId"
     | "savedPiece"
+    | "recovered"
     | "radius"
     | "returnTo"
     | "impact"
@@ -43,6 +44,7 @@ export function emit(
   state.events.push(event);
   return event;
 }
+export const SERVE_ARM_SECONDS = 0.25;
 export function readyBall(state: MatchState, seat: number, id = 0): BallState {
   const player = state.players[seat];
   const angle = player?.angle ?? fortress(seat, state.arena).direction;

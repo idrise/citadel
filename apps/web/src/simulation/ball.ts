@@ -9,7 +9,7 @@ import { type BallState, type MatchOptions, type MatchState } from "./types";
 import { add, length, scale, type Vec2 } from "./vector";
 import { approachSlowdown } from "./slowdown";
 import { contactSwipe, spinBounce, spinReturn, swipeCurve } from "./flight";
-import { bounceWall } from "./wall-escape";
+import { courtRebound } from "./wall-escape";
 
 export const MAX_BALL_IMPACTS = 8;
 export interface BallFlight {
@@ -157,9 +157,13 @@ export function resolveBallImpact(
       },
     });
   } else {
-    Object.assign(ball, bounceWall(ball, hit.normal));
+    const rebound = courtRebound(ball, hit.normal, ball.position, state);
+    ball.velocity = rebound.velocity;
+    ball.spin = rebound.spin;
+    ball.wallBounces = rebound.wallBounces;
     emit(state, "wall", ball.position, -1, null, {
       ballId: ball.id,
+      ...("recovered" in rebound ? { recovered: true as const } : {}),
       impact: {
         time: elapsed,
         normal: { ...hit.normal },

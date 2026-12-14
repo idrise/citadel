@@ -10,10 +10,10 @@ function fixture(id: "before" | "after") {
     status = document.getElementById(`${id}-status`)!;
   let state = initial();
   function initial() {
-    const next = createMatch(7, 4, 3, 7, {
+    const next = createMatch(7, 2, 3, 7, {
       ...resolveLevel(1),
       arenaShape: "rounded",
-      playerCount: 4,
+      playerCount: 2,
     });
     next.phase = "playing";
     Object.assign(next.balls[0]!, {
@@ -25,6 +25,7 @@ function fixture(id: "before" | "after") {
     return next;
   }
   const view = createViewport(container, 0, state.arena);
+  const pending: typeof state.events = [];
   let firstContact: number | null = null;
   const walls: { time: number; spin: number }[] = [];
   function step() {
@@ -43,26 +44,33 @@ function fixture(id: "before" | "after") {
       DEFAULT_OPTIONS,
       state.players.map((player) => player.pieces.map((body) => body.position)),
     );
+    pending.push(...state.events);
     for (const event of state.events) {
       if (event.type === "wall") walls.push({ time: state.elapsed, spin: event.impact!.spin });
       if (event.type === "paddle" || event.type === "damage") firstContact = state.elapsed;
     }
   }
   function render(dt: number) {
-    view.render(state, dt, {
+    view.render({ ...state, events: pending }, dt, {
       humanSeat: 0,
       reducedEffects: false,
       preview: false,
       slowdown: false,
       quality: "high",
     });
+    pending.length = 0;
     status.textContent = `${walls.length} wall bounces · ${firstContact === null ? "No defence contact" : `Defence reached at ${firstContact.toFixed(2)}s`}`;
   }
   return {
     step,
     render,
+    discardHistory() {
+      pending.length = 0;
+    },
     reset() {
       state = initial();
+      pending.length = 0;
+      view.transitionTitle(state, 0, false);
       walls.length = 0;
       firstContact = null;
     },
@@ -102,6 +110,8 @@ function seek(seconds: number) {
     after.step();
     time += FIXED_DT;
   }
+  before.discardHistory();
+  after.discardHistory();
   render(1 / 60);
 }
 play.onclick = () => {

@@ -9,7 +9,7 @@ import { curveFlight, MAX_SWIPE_CURVE, spinBounce } from "./flight";
 import { damagePiece, launchBall } from "./serving";
 import { SUPPLIES } from "./supplies";
 import { dot, length, scale, unit } from "./vector";
-import { bounceWall } from "./wall-escape";
+import { bounceWall, courtRebound } from "./wall-escape";
 import { planIntercept } from "./bot-planner";
 
 function roundedRally(shared = false) {
@@ -194,4 +194,42 @@ it("includes the next escape nudge in bot interception forecasts without changin
   expect(ordinary).not.toBeNull();
   expect(ordinary!.spin).toBe(0);
   expect(escaped!.angle).not.toBeCloseTo(ordinary!.angle, 4);
+});
+
+it("banks through a live neutral guard without tracking a moving paddle or changing speed", () => {
+  const state = createMatch(42, 4);
+  const ball = { id: 2, velocity: { x: 33, y: 2 }, spin: 1.3, wallBounces: 5 };
+  const normal = { x: -1, y: 0 },
+    point = { x: 9.813, y: 0 };
+  const rebound = courtRebound(ball, normal, point, state);
+  expect(length(rebound.velocity)).toBeCloseTo(length(ball.velocity), 10);
+  expect(dot(rebound.velocity, normal)).toBeGreaterThan(0);
+  expect(rebound.spin).toBe(0);
+  for (const p of state.players) p.angle += 0.34;
+  expect(courtRebound(ball, normal, point, state)).toEqual(rebound);
+  const chosen = state.arena.fortresses.find(
+    (h) => h.anchor.x < 0 && h.anchor.y * rebound.velocity.y > 0,
+  )!;
+  state.players[chosen.id]!.health.fill(false);
+  const next = courtRebound(ball, normal, point, state);
+  expect(next.velocity.y * rebound.velocity.y).toBeLessThan(0);
+  const later = { ...ball, wallBounces: 6 };
+  expect(courtRebound(later, normal, point, state)).toEqual(bounceWall(later, normal));
+});
+it("forecasts the sixth bank without mutating the ball or consuming RNG", () => {
+  const state = createMatch(7, 2);
+  state.phase = "playing";
+  const ball = state.balls[0]!;
+  Object.assign(ball, {
+    phase: "active",
+    position: { x: 6, y: 0 },
+    velocity: { x: 24, y: 0 },
+    spin: 0,
+    wallBounces: 5,
+  });
+  const saved = structuredClone(state);
+  const plans = [0, 1].map((id) => planIntercept(state, id, 1)).filter((p) => p !== null);
+  expect(plans).toHaveLength(1);
+  expect(plans[0]!.spin).toBe(0);
+  expect(state).toEqual(saved);
 });

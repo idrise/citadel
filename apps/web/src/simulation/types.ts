@@ -113,6 +113,8 @@ export interface GameEvent {
   power?: PowerPickup;
   /** Capsule the incoming shot would have destroyed if the local bat had stayed put. */
   savedPiece?: number;
+  /** A prolonged wall rally was redirected through a live guard lane. */
+  recovered?: true;
   /** Optional read-only observer credit; never determines damage or revenge serves. */
   attackerSeat?: number | null;
   radius?: number;

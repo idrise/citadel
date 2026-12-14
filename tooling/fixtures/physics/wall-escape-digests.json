@@ -1,5 +1,5 @@
 {
-  "description": "Reviewed escape-enabled physical traces. Original impact logs remain unchanged through each ball's first four wall banks; fifth and later banks now add spin. Ownership and wall-count metadata are excluded from the physical digest.",
+  "description": "Reviewed escape-enabled physical traces. Original impact logs remain unchanged through each ball's first four wall banks; the fifth adds spin and every sixth seeks a live neutral guard. Ownership and wall-count metadata are excluded from the physical digest.",
   "cases": [
     {
       "name": "corner-240",
@@ -10,7 +10,7 @@
     {
       "name": "grazing-120",
       "ticks": 240,
-      "traceDigest": "c0e48f67e9e5bee6db838f15ae6c5f02d2612c7ca402fec05cb4fe710dbd2942",
+      "traceDigest": "570cd83c2f6da2dd6f26082ca54ef61cb7cc3df278bbbe713809ca82df910b64",
       "collisionCaps": 0
     },
     {

@@ -4,7 +4,7 @@ import { paddleReturn, sweepCircle, sweepPaddle, sweepWalls, type Contact } from
 import { spinReturn, swipeCurve } from "./flight";
 import { curveWarpedFlight, gravityForecast } from "./gravity-warp";
 import { pickupShieldActive, sweepPickupShield } from "./pickup-shield";
-import { bounceWall } from "./wall-escape";
+import { courtRebound } from "./wall-escape";
 import { SUPPLIES } from "./supplies";
 import { alive, type MatchState } from "./types";
 import { add, clamp, dot, length, scale, sub, type Vec2 } from "./vector";
@@ -168,9 +168,11 @@ export function planBotShot(
         position = end;
         if (wall) {
           position = add(position, scale(wall.normal, (wall.separation ?? 0) + 0.001));
-          const rebound = bounceWall(
+          const rebound = courtRebound(
             { id: contact.ballId ?? 0, velocity, spin, wallBounces },
             wall.normal,
+            end,
+            state,
           );
           wallBounces = rebound.wallBounces;
           velocity = rebound.velocity;

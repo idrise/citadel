@@ -95,3 +95,25 @@ it("retains reviewed impacts through four wall banks and matches the escape-enab
     corner.events.every((event) => event.type === "wall" && event.ballId === 0 && event.impact),
   ).toBe(true);
 });
+
+it("preserves five banks before recovering the historical grazing rally on the sixth", () => {
+  const { events, state } = replayPhysics("grazing-120", 120, true);
+  expect(events.slice(0, 8).map((e) => e.type)).toEqual([
+    "paddle",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "wall",
+    "paddle",
+  ]);
+  expect(events.findIndex((e) => e.recovered)).toBe(6);
+  const hit = events[6]!.impact!;
+  expect(hit.spin).toBe(0);
+  expect(Math.hypot(hit.outgoing.x, hit.outgoing.y)).toBeCloseTo(
+    Math.hypot(hit.incoming.x, hit.incoming.y),
+    8,
+  );
+  expect(state.stats.collisionCaps).toBe(0);
+});

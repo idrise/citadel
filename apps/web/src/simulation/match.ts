@@ -20,7 +20,7 @@ import { advanceBalls } from "./balls";
 import { botLevelProfile } from "./bot-level";
 import { botIntent } from "./bots";
 import { sample } from "./random";
-import { emit, launchBall, readyBall } from "./serving";
+import { emit, launchBall, readyBall, SERVE_ARM_SECONDS } from "./serving";
 import {
   alive,
   DEFAULT_OPTIONS,
@@ -215,7 +215,7 @@ export function stepMatch(
       if (state.phase !== "playing") continue;
       ball.age += dt;
       if (
-        (ball.age >= 0.25 && inputs[ball.seat]?.launch && !served.has(ball.seat)) ||
+        (ball.age >= SERVE_ARM_SECONDS && inputs[ball.seat]?.launch && !served.has(ball.seat)) ||
         ball.age >= options.serveTimeout
       ) {
         served.add(ball.seat);
