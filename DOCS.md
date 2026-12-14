@@ -33,16 +33,24 @@ Spacious and Rounded variants. With three survivors, the square keeps an empty
 corner. At two survivors it morphs directly to the rectangle. Bat reach follows
 the current wall planes.
 
-Attempts start with one ball and add more, reaching a cap of sixteen at level 100.
+Each attempt opens with one serve. Level 1 starts at 17 court units per second
+and introduces a second ball after six seconds of play. The cap rises to three
+at level 3, four at 8, five at 15, six at 21 and seven at 34. The upper ladder
+reaches sixteen at level 100, adding a ball every two seconds at a base speed of 34.
+A tap in the last 125 ms of the 250 ms serve lockout launches at the first
+legal tick. The outer halo contracts towards automatic launch.
 Health supplies unlock at level 5 and stop arriving after the opening minute.
 Power pickups appear at eight playing seconds, then every 20 playing seconds
-for the rest of the round.
+for the rest of the round. Multiball adds a temporary wave matching the
+normal ball cap up to a maximum of six extra balls from level 21.
 Scoreless rallies accelerate after eight active seconds, capped at 1.75×;
 scoring resets that ball's speed. Flicks add signed, decaying spin to serves and
 returns without increasing speed. Ball-to-ball contacts transfer spin. After
 four wall bounces without a bat return or serve, subsequent wall contacts add
-growing bounded spin to break repeated wall rallies. Bot forecasts use the same
-physics. Player-facing trajectory guides are retired.
+bounded spin. Every sixth bank instead sends the ball through the centre of a
+surviving defender’s rail when an inward path exists. It favours a small turn
+with room to react, preserves speed and clears spin. It never follows a moving
+bat. Bot forecasts use the same physics. Player-facing trajectory guides are retired.
 
 ## Level tuning
 
@@ -92,13 +100,47 @@ Adaptive resolution responds gradually to sustained load, preserving controls
 and simulation. Large rosters keep bounded lights/reflection passes and pooled
 effects. iOS touch selection/callouts are suppressed on the game surface.
 
-The procedural 136 BPM electronic score opens with muted hats, adds snare and
-melodic hints, then settles into a four-on-the-floor kick and clap backbeat.
-The kick is synthesised in memory with a short beater attack and a 53 Hz body.
-Bass ducks at each kick, and the pulse returns gradually after melodic breaks.
-Organ stabs and plucked replies support gaps in the lead. The original two-bar
-hook returns with its pitches and rhythm intact. The full round seed selects
+**Undertow** is the procedural 128 BPM soundtrack. Its D–A–D figure rises
+in a 3+3+2 rhythm and falls away in two different endings. The countdown
+and the victory coda echo the same opening leap. After two bars, the glassy
+lead takes over and the softer pulse starts cycling through five notes
+against four beats. Its accents realign with the bar every five bars.
+The filter opens over a seven-bar cycle while the stereo image moves over
+eleven. A dotted-eighth delay carries the melody between attacks.
+
+The recorded “sleep, deeper, sleep” phrase follows a 64 BPM half-time
+pulse. Words are two slow beats apart in the intro and four beats apart
+when the phrase returns after a drop. Seven local mono WAVs provide
+alternate takes and a “deep, deeper” answer in the breakdown. A quiet
+filtered stereo echo follows the centred voice. The Music slider controls
+the whole soundtrack, including the voice. Sound effects remain independent.
+
+Muted hats and snare precede the first kick at 7.5 seconds. The bass
+swells on the offbeats, leaving the kick's 53 Hz body clear. The drums
+fall away at 15 seconds and the doubled melody arrives at 30 seconds
+after a beat of silence. Extra balls bring lower harmonies, high bells,
+a resonant bass answer and sustained chord swells. The full round seed selects
 phrase-ending drum fills and melodic pickups that lead into the next harmony.
+With two defenders, each new bar after the intro takes up to three recent
+returns from each player. An octave organ part calls and a higher plucked part
+answers. Wall recovery keeps its immediate collision sound and adds a rising
+figure on the score clock when the arrangement allows it. With music lights
+enabled, the beat lights the roofs and each pitch class lights a different
+group of towers. Each note also lights two soft arcs along the glass perimeter.
+The metal rails reflect procedural light panels. On high quality the curved bat
+face also reflects the visible positions and sizes of its own capsules. At medium and high
+quality, nearby balls cast highlights in their own colours. High quality on
+desktop also mirrors the live arena in the rear glass on supported layouts.
+After the first user gesture, one audio clock carries the harmony and vocal
+timing across rounds. Title and results use the slow glass melody over pads.
+The groove recedes over two beats and returns over one bar. A win adds a
+short answer over the same chord progression. Pausing play or losing focus
+still silences the game.
+
+Ricochets sound the current bass an octave up. Serves outline its root and fifth, and
+bat replies use the seeded harmony at their scheduled time, even across bar
+lines. Reduced effects disables these lighting accents.
+
 The score leaves the last beat before the drop silent. More balls add harmony, arpeggios and
 brass on bar boundaries. Audio only observes gameplay. Collision results never
 wait for musical quantisation.
